@@ -1,29 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { TrendingUp, ShieldCheck, Languages, ArrowUpRight, CheckCircle2, MessageSquare } from 'lucide-react';
+import { ArrowUpRight, Link2, Sparkles, CheckCircle2 } from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import type { ProofItem } from '../../types';
 
 gsap.registerPlugin(ScrollTrigger);
 
-interface LandingArchitectureProps {
-  onOpenProof?: (proof: ProofItem) => void;
-}
-
-export default function LandingArchitecture({ onOpenProof }: LandingArchitectureProps) {
+export default function LandingArchitecture() {
   const containerRef = useRef<HTMLElement>(null);
-
-  const auditSampleProof: ProofItem = {
-    theme: 'Clinic Wait Times & Appointment Delays',
-    author: 'Rahul Sharma',
-    date: 'Sep 29, 2026',
-    rating: 2,
-    platform: 'Google Reviews',
-    excerpt:
-      'The clinic was extremely clean and doctor was polite, but wait times exceeded 45 minutes past our scheduled appointment slot. Need better scheduling coordination.',
-    highlight: 'wait times exceeded 45 minutes',
-    rawId: 'rev_08a9d4_fq849',
-  };
 
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -31,30 +14,17 @@ export default function LandingArchitecture({ onOpenProof }: LandingArchitecture
     }
 
     const ctx = gsap.context(() => {
-      gsap.from('.gsap-arch-header', {
+      gsap.from('.gsap-step-item', {
         scrollTrigger: {
           trigger: containerRef.current,
-          start: 'top 80%',
+          start: 'top 75%',
           toggleActions: 'play none none none',
           once: true,
         },
-        y: 24,
+        y: 28,
         opacity: 0,
         duration: 0.8,
-        ease: 'power3.out',
-      });
-
-      gsap.from('.gsap-arch-panel', {
-        scrollTrigger: {
-          trigger: containerRef.current,
-          start: 'top 70%',
-          toggleActions: 'play none none none',
-          once: true,
-        },
-        y: 36,
-        opacity: 0,
-        duration: 0.8,
-        stagger: 0.15,
+        stagger: 0.16,
         ease: 'power3.out',
       });
     }, containerRef);
@@ -68,167 +38,125 @@ export default function LandingArchitecture({ onOpenProof }: LandingArchitecture
       id="how-it-works"
       className="py-28 max-w-7xl mx-auto px-6 lg:px-8 border-t border-[#262626] bg-[#0a0a0a]"
     >
-      {/* Section Header */}
-      <div className="gsap-arch-header max-w-3xl space-y-3">
-        <div className="badge-action-subtle">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#4ade80]" />
-          <span>How It Works</span>
-        </div>
-
-        <h2 className="font-serif font-light text-4xl sm:text-5xl lg:text-6xl text-white tracking-[-0.01em] leading-[1.08] text-balance">
-          Know what your customers think.
-          <span className="text-[#a3a3a3] italic font-serif font-light block mt-1.5">
-            Without the guesswork.
-          </span>
-        </h2>
-
-        <p className="text-sm sm:text-base text-[#a3a3a3] leading-relaxed font-sans pt-1">
-          RepScan brings together public feedback across your Google Maps and Instagram profiles,
-          spots recurring problems before they hurt your ratings, and links every single takeaway
-          back to the real customer review.
-        </p>
-      </div>
-
-      {/* 3 High-Craft Cards in Surface #171717 */}
-      <div className="mt-12 grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Panel 1: Mixed Regional Languages */}
-        <div className="gsap-arch-panel p-7 rounded-2xl bg-[#171717] border border-[#262626] hover:border-[#404040] transition-colors flex flex-col justify-between space-y-6">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="w-9 h-9 rounded-full bg-[#1f1f1f] border border-[#262626] flex items-center justify-center text-white">
-                <Languages className="w-4 h-4 text-[#4ade80]" />
-              </div>
-              <span className="badge-neutral text-[10px]">
-                Mixed Languages
-              </span>
-            </div>
-
-            <div className="space-y-1.5">
-              <h3 className="font-serif font-light text-xl text-white tracking-tight">
-                Understands how real customers talk
-              </h3>
-              <p className="text-xs text-[#a3a3a3] leading-relaxed font-sans">
-                Customers rarely write in formal textbook English. RepScan understands mixed regional
-                phrasing, casual dialect, and slang—so you never lose the real meaning behind a review.
-              </p>
-            </div>
-
-            {/* Micro Demo Card */}
-            <div className="p-4 rounded-xl bg-[#1f1f1f] border border-[#262626] space-y-2 text-xs">
-              <div className="text-[10px] text-[#737373] uppercase tracking-wider font-mono flex items-center gap-1.5">
-                <MessageSquare className="w-3 h-3 text-[#737373]" />
-                <span>Customer Review Example</span>
-              </div>
-              <p className="text-white font-sans text-xs italic">
-                &ldquo;Doctor consultation chaala baavundi, but billing counter pe 35 min lag gaye.&rdquo;
-              </p>
-              <div className="pt-2 border-t border-[#262626] flex items-center justify-between text-[11px]">
-                <span className="text-[#22c55e] font-medium flex items-center gap-1">
-                  <span>✓</span> Doctor Care: Good
-                </span>
-                <span className="text-[#4ade80] font-medium flex items-center gap-1">
-                  <span>!</span> Billing: Needs Attention
-                </span>
-              </div>
-            </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+        {/* Left Column: Editorial Sticky Heading (Image 4 inspired) */}
+        <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-28">
+          <div className="badge-action-subtle">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#4ade80]" />
+            <span>02 / Workflow</span>
           </div>
 
-          <div className="pt-4 border-t border-[#262626] flex items-center justify-between text-[11px] text-[#737373]">
-            <span>Casual &amp; Regional Phrasing</span>
-            <span className="text-white font-medium">Clear Sentiment</span>
+          <h2 className="font-serif font-light text-4xl sm:text-5xl lg:text-6xl text-white tracking-[-0.01em] leading-[1.08] text-balance">
+            Three simple steps.
+            <span className="text-[#a3a3a3] italic font-serif font-light block mt-1.5">
+              From raw reviews to action.
+            </span>
+          </h2>
+
+          <p className="text-sm sm:text-base text-[#a3a3a3] leading-relaxed font-sans pt-1 max-w-md">
+            No complex setup or technical jargon. RepScan connects to your public profiles and delivers
+            immediate, verifiable clarity.
+          </p>
+
+          <div className="pt-4 hidden lg:block">
+            <div className="p-4 rounded-xl bg-[#171717] border border-[#262626] text-xs text-[#a3a3a3] space-y-2">
+              <div className="flex items-center gap-2 text-white font-medium">
+                <CheckCircle2 className="w-4 h-4 text-[#22c55e]" />
+                <span>Zero Developer Setup</span>
+              </div>
+              <p className="text-[11px] leading-relaxed text-[#737373]">
+                Connect public Google Maps URLs and Instagram profiles directly. No custom API integrations required.
+              </p>
+            </div>
           </div>
         </div>
 
-        {/* Panel 2: Trend & Problem Spikes */}
-        <div className="gsap-arch-panel p-7 rounded-2xl bg-[#171717] border border-[#262626] hover:border-[#404040] transition-colors flex flex-col justify-between space-y-6">
-          <div className="space-y-4">
+        {/* Right Column: 3 Clean Step Cards with Hairline Borders */}
+        <div className="lg:col-span-7 space-y-6">
+          {/* Step 1 */}
+          <div className="gsap-step-item p-7 sm:p-8 rounded-2xl bg-[#171717] border border-[#262626] hover:border-[#404040] transition-colors space-y-4">
             <div className="flex items-center justify-between">
-              <div className="w-9 h-9 rounded-full bg-[#1f1f1f] border border-[#262626] flex items-center justify-center text-white">
-                <TrendingUp className="w-4 h-4 text-[#4ade80]" />
-              </div>
-              <span className="badge-neutral text-[10px]">
-                Early Warning
+              <span className="text-xs font-mono font-semibold text-[#4ade80] px-2.5 py-1 rounded-full bg-[#4ade80]/10 border border-[#4ade80]/20">
+                STEP 01
               </span>
+              <div className="w-8 h-8 rounded-full bg-[#1f1f1f] border border-[#262626] flex items-center justify-center text-white">
+                <Link2 className="w-4 h-4 text-[#a3a3a3]" />
+              </div>
             </div>
 
             <div className="space-y-1.5">
-              <h3 className="font-serif font-light text-xl text-white tracking-tight">
-                Catches recurring problems early
+              <h3 className="font-serif font-light text-2xl text-white tracking-tight">
+                Connect your profiles in 60 seconds
               </h3>
-              <p className="text-xs text-[#a3a3a3] leading-relaxed font-sans">
-                Never wonder whether a negative review was a one-off bad day or an emerging crisis.
-                RepScan monitors trend velocity and flags sudden surges in complaints immediately.
+              <p className="text-xs sm:text-sm text-[#a3a3a3] leading-relaxed font-sans">
+                Simply paste your Google Maps business link and Instagram profile. RepScan automatically
+                syncs your historical reviews and sets up continuous daily ingestion.
               </p>
             </div>
 
-            {/* Micro Trend Alert Display */}
-            <div className="p-4 rounded-xl bg-[#1f1f1f] border border-[#262626] space-y-2.5 text-xs">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-[#a3a3a3]">Wait Time Complaints</span>
-                <span className="text-[#4ade80] font-semibold">+24% Spike</span>
-              </div>
-              <div className="w-full bg-[#171717] h-1.5 rounded-full overflow-hidden">
-                <div className="bg-[#4ade80] h-full rounded-full w-[78%]" />
-              </div>
-              <div className="flex items-center justify-between text-[10px] text-[#737373] pt-0.5">
-                <span>12 delays reported this weekend</span>
-                <span className="text-[#4ade80]">Action Recommended</span>
-              </div>
+            <div className="pt-3 border-t border-[#262626] flex items-center gap-4 text-[11px] text-[#737373] font-mono">
+              <span>• Google Maps</span>
+              <span>• Instagram Comments</span>
+              <span>• Zero API Keys Needed</span>
             </div>
           </div>
 
-          <div className="pt-4 border-t border-[#262626] flex items-center justify-between text-[11px] text-[#737373]">
-            <span>Automatic Trend Alerts</span>
-            <span className="text-white font-medium">No Manual Reading</span>
-          </div>
-        </div>
-
-        {/* Panel 3: Verifiable Proof */}
-        <div className="gsap-arch-panel p-7 rounded-2xl bg-[#171717] border border-[#262626] hover:border-[#404040] transition-colors flex flex-col justify-between space-y-6">
-          <div className="space-y-4">
+          {/* Step 2 */}
+          <div className="gsap-step-item p-7 sm:p-8 rounded-2xl bg-[#171717] border border-[#262626] hover:border-[#404040] transition-colors space-y-4">
             <div className="flex items-center justify-between">
-              <div className="w-9 h-9 rounded-full bg-[#1f1f1f] border border-[#262626] flex items-center justify-center text-white">
-                <ShieldCheck className="w-4 h-4 text-white" />
-              </div>
-              <span className="badge-neutral text-[10px]">
-                100% Verifiable
+              <span className="text-xs font-mono font-semibold text-[#4ade80] px-2.5 py-1 rounded-full bg-[#4ade80]/10 border border-[#4ade80]/20">
+                STEP 02
               </span>
+              <div className="w-8 h-8 rounded-full bg-[#1f1f1f] border border-[#262626] flex items-center justify-center text-white">
+                <Sparkles className="w-4 h-4 text-[#4ade80]" />
+              </div>
             </div>
 
             <div className="space-y-1.5">
-              <h3 className="font-serif font-light text-xl text-white tracking-tight">
-                Every insight links to the real review
+              <h3 className="font-serif font-light text-2xl text-white tracking-tight">
+                Continuous monitoring catches hidden trends
               </h3>
-              <p className="text-xs text-[#a3a3a3] leading-relaxed font-sans">
-                You never have to guess whether an insight is real. Click any takeaway to inspect
-                the actual customer review, complete with author name, date, and rating.
+              <p className="text-xs sm:text-sm text-[#a3a3a3] leading-relaxed font-sans">
+                Instead of forcing managers to scroll through hundreds of comments, our system groups feedback
+                into operational categories (cleanliness, staff speed, billing) and flags negative surges early.
               </p>
             </div>
 
-            {/* Clickable Citation Preview Button */}
-            <div
-              onClick={() => onOpenProof?.(auditSampleProof)}
-              className="p-4 rounded-xl bg-[#1f1f1f] border border-[#262626] hover:border-[#404040] transition-colors cursor-pointer group/card space-y-2"
-            >
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-white flex items-center gap-1.5 font-medium">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#22c55e]" />
-                  <span>Rahul Sharma • Google Review</span>
-                </span>
-                <span className="text-[#4ade80] group-hover/card:underline inline-flex items-center gap-1 text-[11px]">
-                  <span>View Review</span>
-                  <ArrowUpRight className="w-3 h-3" />
-                </span>
-              </div>
-              <p className="text-[11px] text-[#a3a3a3] font-sans line-clamp-2">
-                &ldquo;...the clinic was clean and doctor polite, but wait times exceeded 45 minutes past our scheduled appointment.&rdquo;
-              </p>
+            <div className="pt-3 border-t border-[#262626] flex items-center gap-4 text-[11px] text-[#737373] font-mono">
+              <span>• Departmental Grouping</span>
+              <span>• Surge Detection</span>
+              <span>• Multilingual Parsing</span>
             </div>
           </div>
 
-          <div className="pt-4 border-t border-[#262626] flex items-center justify-between text-[11px] text-[#737373]">
-            <span>Direct Customer Proof</span>
-            <span className="text-white font-medium">Click to Verify</span>
+          {/* Step 3 */}
+          <div className="gsap-step-item p-7 sm:p-8 rounded-2xl bg-[#171717] border border-[#262626] hover:border-[#404040] transition-colors space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono font-semibold text-[#4ade80] px-2.5 py-1 rounded-full bg-[#4ade80]/10 border border-[#4ade80]/20">
+                STEP 03
+              </span>
+              <div className="w-8 h-8 rounded-full bg-[#1f1f1f] border border-[#262626] flex items-center justify-center text-white">
+                <CheckCircle2 className="w-4 h-4 text-[#22c55e]" />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <h3 className="font-serif font-light text-2xl text-white tracking-tight">
+                Take action with verifiable proof
+              </h3>
+              <p className="text-xs sm:text-sm text-[#a3a3a3] leading-relaxed font-sans">
+                Every summary, trend alert, and priority item links straight to the timestamped original review.
+                Present findings to leadership or staff with 100% confidence.
+              </p>
+            </div>
+
+            <div className="pt-3 border-t border-[#262626] flex items-center justify-between text-[11px] text-[#737373]">
+              <span className="font-mono">• Direct Timestamped Proof</span>
+              <span className="text-white inline-flex items-center gap-1 font-medium">
+                <span>1-Click Verification</span>
+                <ArrowUpRight className="w-3 h-3 text-[#4ade80]" />
+              </span>
+            </div>
           </div>
         </div>
       </div>

@@ -9,7 +9,7 @@ export default function LandingFooter({ onLaunchApp: _onLaunchApp }: LandingFoot
         {/* Brand & System Status */}
         <div className="md:col-span-2 space-y-4">
           <div className="inline-flex items-center gap-2.5 text-white font-medium text-sm">
-            <span className="w-6 h-6 rounded-full bg-white flex items-center justify-center text-[#0a0a0a] text-[10px] font-bold shadow-sm">
+            <span className="w-6 h-6 rounded-full bg-white flex items-center justify-center text-[#0a0a0a] text-[10px] font-bold shadow-xs">
               <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                 <path d="M4 6h16M4 12h10M4 18h14" strokeLinecap="round" />
               </svg>
@@ -34,11 +34,12 @@ export default function LandingFooter({ onLaunchApp: _onLaunchApp }: LandingFoot
         {/* Column 1: Capabilities */}
         <div className="space-y-3">
           <span className="text-xs font-medium text-white tracking-wider uppercase block">
-            Product
+            Navigation
           </span>
           <ul className="space-y-2 text-xs text-[#a3a3a3]">
-            <li><a href="#telemetry" className="hover:text-white transition-colors">Customer Feedback</a></li>
+            <li><a href="#capabilities" className="hover:text-white transition-colors">Capabilities</a></li>
             <li><a href="#how-it-works" className="hover:text-white transition-colors">How It Works</a></li>
+            <li><a href="#evidence" className="hover:text-white transition-colors">Evidence</a></li>
           </ul>
         </div>
 

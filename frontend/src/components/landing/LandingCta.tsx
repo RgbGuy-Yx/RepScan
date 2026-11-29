@@ -63,9 +63,9 @@ export default function LandingCta({ onLaunchApp }: LandingCtaProps) {
             <button
               type="button"
               onClick={onLaunchApp}
-              className="btn-pill-primary px-8 py-3 text-sm shadow-md active:scale-[0.98]"
+              className="btn-pill-primary px-8 py-3 text-sm shadow-xs active:scale-[0.98]"
             >
-              <span>Get Started</span>
+              <span>Launch Platform</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>

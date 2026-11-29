@@ -20,11 +20,11 @@ export default function LandingNavbar(_props: LandingNavbarProps = {}) {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full h-16 bg-[#0a0a0a]/85 backdrop-blur-md border-b border-[#262626] px-6 lg:px-8 flex items-center justify-between">
+    <header className="sticky top-0 z-40 w-full h-16 bg-[#0a0a0a]/80 backdrop-blur-md border-b border-[#262626] px-6 lg:px-8 flex items-center justify-between">
       {/* Brand Wordmark & Glyph */}
-      <div className="flex items-center gap-8">
+      <div className="flex items-center gap-6">
         <Link to="/" className="inline-flex items-center gap-2.5 group">
-          <span className="w-7 h-7 rounded-full bg-white flex items-center justify-center text-[#0a0a0a] font-bold text-xs tracking-tight shadow-sm relative">
+          <span className="w-7 h-7 rounded-full bg-white flex items-center justify-center text-[#0a0a0a] font-bold text-xs tracking-tight shadow-xs relative">
             <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M4 6h16M4 12h10M4 18h14" strokeLinecap="round" />
             </svg>
@@ -34,17 +34,32 @@ export default function LandingNavbar(_props: LandingNavbarProps = {}) {
             Rep<span className="text-[#a3a3a3] font-light">Scan</span>
           </span>
         </Link>
-
-        {/* Primary Nav Links */}
-        <nav className="hidden md:flex items-center gap-6 text-xs text-[#a3a3a3] font-medium font-sans" aria-label="Main Navigation">
-          <a href="#telemetry" className="hover:text-white transition-colors">
-            Customer Feedback
-          </a>
-          <a href="#how-it-works" className="hover:text-white transition-colors">
-            How It Works
-          </a>
-        </nav>
       </div>
+
+      {/* Floating Pill Navigation Menu (Inspired by Reference Images) */}
+      <nav
+        className="hidden md:flex items-center gap-1 bg-[#171717]/80 backdrop-blur-md border border-[#262626] rounded-full px-3 py-1 text-xs text-[#a3a3a3] font-medium font-sans shadow-xs"
+        aria-label="Main Navigation"
+      >
+        <a
+          href="#capabilities"
+          className="px-3.5 py-1 rounded-full hover:text-white hover:bg-[#1f1f1f] transition-all"
+        >
+          Capabilities
+        </a>
+        <a
+          href="#how-it-works"
+          className="px-3.5 py-1 rounded-full hover:text-white hover:bg-[#1f1f1f] transition-all"
+        >
+          How It Works
+        </a>
+        <a
+          href="#evidence"
+          className="px-3.5 py-1 rounded-full hover:text-white hover:bg-[#1f1f1f] transition-all"
+        >
+          Evidence
+        </a>
+      </nav>
 
       {/* Right Action Pair — Pill Buttons */}
       <div className="flex items-center gap-3">
@@ -72,15 +87,15 @@ export default function LandingNavbar(_props: LandingNavbarProps = {}) {
               to="/sign-up"
               className="btn-pill-primary text-xs"
             >
-              Create Account
+              Get Started
             </Link>
           </>
         )}
 
-        {/* Mobile menu button */}
+        {/* Mobile menu toggle */}
         <button
           type="button"
-          className="md:hidden w-8 h-8 rounded-full bg-[#171717] border border-[#262626] flex items-center justify-center text-[#a3a3a3] hover:text-white"
+          className="md:hidden w-8 h-8 rounded-full bg-[#171717] border border-[#262626] flex items-center justify-center text-[#a3a3a3] hover:text-white transition-colors"
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
         >
@@ -90,25 +105,32 @@ export default function LandingNavbar(_props: LandingNavbarProps = {}) {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden fixed inset-0 top-16 z-50 bg-[#0a0a0a]/98 backdrop-blur-2xl p-6 flex flex-col justify-between border-t border-[#262626]">
-          <nav className="flex flex-col gap-4 text-sm font-medium text-[#a3a3a3]">
+        <div className="md:hidden absolute top-16 left-0 w-full bg-[#0a0a0a]/95 backdrop-blur-xl border-b border-[#262626] p-6 space-y-4 z-50">
+          <nav className="flex flex-col space-y-1 text-sm font-medium text-[#a3a3a3]">
             <a
-              href="#telemetry"
+              href="#capabilities"
               onClick={() => setMobileMenuOpen(false)}
-              className="py-2.5 border-b border-[#262626] hover:text-white"
+              className="py-2.5 border-b border-[#262626] hover:text-white transition-colors"
             >
-              Evidence
+              Capabilities
             </a>
             <a
               href="#how-it-works"
               onClick={() => setMobileMenuOpen(false)}
-              className="py-2.5 border-b border-[#262626] hover:text-white"
+              className="py-2.5 border-b border-[#262626] hover:text-white transition-colors"
             >
               How It Works
             </a>
+            <a
+              href="#evidence"
+              onClick={() => setMobileMenuOpen(false)}
+              className="py-2.5 border-b border-[#262626] hover:text-white transition-colors"
+            >
+              Evidence
+            </a>
           </nav>
 
-          <div className="pt-6 space-y-3">
+          <div className="pt-4 space-y-3">
             {isAuthenticated ? (
               <>
                 <div className="p-3.5 rounded-2xl bg-[#171717] border border-[#262626] text-xs text-[#a3a3a3]">
@@ -144,7 +166,7 @@ export default function LandingNavbar(_props: LandingNavbarProps = {}) {
                   onClick={() => setMobileMenuOpen(false)}
                   className="btn-pill-primary w-full text-center"
                 >
-                  Create Account
+                  Get Started
                 </Link>
               </div>
             )}
