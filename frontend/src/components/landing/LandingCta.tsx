@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { ArrowRight, ShieldCheck, CheckCircle2, Clock } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
@@ -63,21 +63,6 @@ export default function LandingCta({ onLaunchApp }: LandingCtaProps) {
               <span>Launch Platform</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
-          </div>
-
-          <div className="pt-8 border-t border-[#262626] flex flex-wrap items-center justify-center gap-6 text-[11px] text-[#737373]">
-            <div className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#22c55e]" />
-              <span>100% Real Customer Feedback</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#4ade80]" />
-              <span>Direct Review Links</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-white" />
-              <span>2-Minute Setup</span>
-            </div>
           </div>
         </div>
       </div>
