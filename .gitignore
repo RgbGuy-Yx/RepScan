@@ -45,3 +45,7 @@ uv.lock
 # Storage and Binaries
 storage/
 bin/
+
+# Local Docs & Interview Guide (Private / Uncommitted)
+docs/interview.md
+.agents/
