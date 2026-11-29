@@ -41,11 +41,6 @@ export default function LandingArchitecture() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
         {/* Left Column: Editorial Sticky Heading (Image 4 inspired) */}
         <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-28">
-          <div className="badge-action-subtle">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#4ade80]" />
-            <span>02 / Workflow</span>
-          </div>
-
           <h2 className="font-serif font-light text-4xl sm:text-5xl lg:text-6xl text-white tracking-[-0.01em] leading-[1.08] text-balance">
             Three simple steps.
             <span className="text-[#a3a3a3] italic font-serif font-light block mt-1.5">

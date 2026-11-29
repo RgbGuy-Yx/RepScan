@@ -42,11 +42,6 @@ export default function LandingCta({ onLaunchApp }: LandingCtaProps) {
     >
       <div className="gsap-cta-content rounded-2xl bg-[#171717] border border-[#262626] p-8 sm:p-14 text-center">
         <div className="max-w-2xl mx-auto space-y-6">
-          <div className="badge-action-subtle">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#4ade80]" />
-            <span>Ready in Minutes</span>
-          </div>
-
           <h2 className="font-serif font-light text-4xl sm:text-5xl lg:text-6xl text-white tracking-[-0.01em] leading-[1.08] text-balance">
             Clarity over confusion.
             <span className="text-[#a3a3a3] italic font-serif font-light block mt-2">

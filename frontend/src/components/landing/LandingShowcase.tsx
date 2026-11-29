@@ -70,9 +70,6 @@ export default function LandingShowcase({ onOpenProof }: LandingShowcaseProps) {
     >
       {/* Clean, Direct Section Header */}
       <div className="gsap-bento-header max-w-2xl mb-12 sm:mb-16">
-        <p className="text-xs font-mono uppercase tracking-widest text-[#737373] mb-3">
-          Capabilities
-        </p>
         <h2 className="font-serif font-light text-3xl sm:text-4xl lg:text-5xl text-white tracking-tight leading-[1.12]">
           Direct insights.
           <span className="text-[#737373] italic font-serif font-light block sm:inline sm:ml-2">

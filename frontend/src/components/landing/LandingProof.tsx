@@ -68,11 +68,6 @@ export default function LandingProof({ onOpenProof }: LandingProofProps) {
       className="py-28 max-w-7xl mx-auto px-6 lg:px-8 border-t border-[#262626] bg-[#0a0a0a]"
     >
       <div className="max-w-3xl space-y-3 mb-14">
-        <div className="badge-action-subtle">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#4ade80]" />
-          <span>03 / Operator Evidence</span>
-        </div>
-
         <h2 className="font-serif font-light text-4xl sm:text-5xl lg:text-6xl text-white tracking-[-0.01em] leading-[1.08] text-balance">
           Trusted by operations teams.
           <span className="text-[#a3a3a3] italic font-serif font-light block mt-1.5">
@@ -90,7 +85,7 @@ export default function LandingProof({ onOpenProof }: LandingProofProps) {
         <div className="gsap-proof-card p-7 sm:p-8 rounded-2xl bg-[#171717] border border-[#262626] hover:border-[#404040] transition-colors flex flex-col justify-between space-y-6">
           <div className="space-y-4">
             <div className="flex items-center justify-between text-xs">
-              <span className="badge-action-subtle">Healthcare Operations</span>
+              <span className="text-xs font-mono text-[#a3a3a3]">Healthcare Operations</span>
               <div className="flex items-center gap-0.5 text-amber-400">
                 {Array.from({ length: 5 }).map((_, i) => (
                   <Star key={i} className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
@@ -131,7 +126,7 @@ export default function LandingProof({ onOpenProof }: LandingProofProps) {
         <div className="gsap-proof-card p-7 sm:p-8 rounded-2xl bg-[#171717] border border-[#262626] hover:border-[#404040] transition-colors flex flex-col justify-between space-y-6">
           <div className="space-y-4">
             <div className="flex items-center justify-between text-xs">
-              <span className="badge-action-subtle">Hospitality Group</span>
+              <span className="text-xs font-mono text-[#a3a3a3]">Hospitality Group</span>
               <div className="flex items-center gap-0.5 text-amber-400">
                 {Array.from({ length: 5 }).map((_, i) => (
                   <Star key={i} className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />

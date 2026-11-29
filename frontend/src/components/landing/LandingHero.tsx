@@ -46,15 +46,6 @@ export default function LandingHero({ onLaunchApp }: LandingHeroProps) {
             duration: 0.7,
           },
           '-=0.5'
-        )
-        .from(
-          '.gsap-hero-trust',
-          {
-            y: 16,
-            opacity: 0,
-            duration: 0.6,
-          },
-          '-=0.3'
         );
     }, containerRef);
 
@@ -133,34 +124,6 @@ export default function LandingHero({ onLaunchApp }: LandingHeroProps) {
           >
             Explore Capabilities
           </a>
-        </div>
-
-        {/* Clean Monochrome Channel Trust Strip (Image 1 inspired) */}
-        <div className="gsap-hero-trust mt-16 pt-8 border-t border-[#262626]/60 w-full max-w-xl flex flex-col items-center gap-3">
-          <p className="text-[11px] font-mono uppercase tracking-wider text-[#737373]">
-            Continuous ingestion from verified platforms
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-[#a3a3a3]">
-            <span className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#22c55e]" />
-              Google Maps
-            </span>
-            <span className="text-[#262626]">•</span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#4ade80]" />
-              Instagram
-            </span>
-            <span className="text-[#262626]">•</span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#737373]" />
-              Google Business Profile
-            </span>
-            <span className="text-[#262626]">•</span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#737373]" />
-              Meta Graph
-            </span>
-          </div>
         </div>
       </div>
     </section>

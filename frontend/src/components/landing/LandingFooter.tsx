@@ -21,11 +21,6 @@ export default function LandingFooter({ onLaunchApp: _onLaunchApp }: LandingFoot
             RepScan turns customer reviews into clear, evidence-backed insights, showing you what changed, why it changed, and what you can do about it.
           </p>
 
-          <div className="badge-action-subtle">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#4ade80]" />
-            <span>Multi-Channel Customer Review Intelligence</span>
-          </div>
-
           <div className="text-[11px] text-[#737373] pt-2">
             © 2026 RepScan. Built for honest customer insights.
           </div>
