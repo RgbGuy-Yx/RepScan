@@ -1,392 +1,321 @@
-# RepScan — Complete Technical Architecture & System Design Interview Guide
+# RepScan — Technical Architecture & System Design Interview Guide
 
-> **Project Overview**: **RepScan** is a multi-tenant, AI-powered customer reputation intelligence platform engineered for physical and local service businesses (hospitals, clinics, restaurants, retail chains). It continuously ingests reviews and social feedback from Google Maps and Instagram, understands regional and code-mixed languages (like Hinglish), detects emerging friction surges before ratings plunge, benchmarks neighboring competitors, and features an executive LangGraph-powered RAG assistant with strict citation grounding.
+> **What is RepScan?**  
+> RepScan is an AI-powered customer reputation intelligence platform for physical businesses (clinics, hospitals, restaurants, multi-location retail). It automatically ingests reviews from Google Maps and Instagram, translates mixed-language slang (like Hinglish), detects complaint surges before ratings drop, benchmarks nearby competitors, and provides an executive RAG assistant grounded in verifiable customer citations.
+
+---
+
+## Quick Navigation
+
+1. [What Problem Am I Solving?](#1-what-problem-am-i-solving)
+2. [What Was the Outcome?](#2-what-was-the-outcome)
+3. [What Tech Stack Did I Choose & Why?](#3-what-tech-stack-did-i-choose--why)
+4. [What Tech Approaches Did We Consider?](#4-what-tech-approaches-did-we-consider)
+5. [How Do Different Components Communicate?](#5-how-do-different-components-communicate)
+6. [What Happens from User Action to Response?](#6-what-happens-from-user-action-to-response)
+7. [What Happens When Something Breaks?](#7-what-happens-when-something-breaks)
+8. [Complete Architecture & System Workflow](#8-complete-architecture--system-workflow)
+9. [RAG Agent Complete Workflow (LangGraph)](#9-rag-agent-complete-workflow-langgraph)
+10. [How Will You Scale It?](#10-how-will-you-scale-it)
 
 ---
 
 ## 1. What Problem Am I Solving?
 
-### The Core Problem
-Local consumer-facing businesses (such as healthcare clinics, hospitality groups, and multi-location retail) live and die by their customer reviews. However, existing review management and sentiment tools (e.g., Birdeye, Podium, generic sentiment dashboards) suffer from **four critical flaws**:
+### 🎯 30-Second Interview Pitch
+> *"RepScan solves the regional language and lagging-indicator problem in customer feedback. Local businesses get thousands of reviews on Google Maps and Instagram, but existing tools only show vague sentiment percentages, fail to understand mixed regional dialects like Hinglish, and only alert operators after public ratings have already crashed."*
 
-1. **The Regional Language & Code-Mixing Blindspot**:
-   - In dynamic markets like India and Southeast Asia, real customers rarely leave reviews in textbook, formal English. Instead, they write in code-mixed vernacular like **Hinglish**, **Telugish**, or regional slang (e.g., *"Doctor consultation chaala baavundi, but billing counter pe 35 min lag gaye"*).
-   - Standard NLP sentiment models misclassify or completely fail on code-mixed syntax, leading to incorrect sentiment scores and unparsed critical feedback.
+### 💡 The 4 Core Problems
+1. **The Regional Language & Code-Mixing Gap**:
+   - Customers rarely write in textbook English. They write in **Hinglish**, **Telugish**, or colloquial slang (e.g., *"Doctor consultation chaala baavundi, but billing counter pe 35 min lag gaye"*).
+   - Standard English NLP sentiment models either misclassify or completely fail on this text.
+2. **Vague Scores vs. Operational Causes**:
+   - Showing a clinic director that their sentiment is "78% positive" is useless.
+   - An operator needs to know: *Which exact department has an issue?* Is it pharmacy billing, parking, or appointment wait times?
+3. **Lagging Star Ratings vs. Complaint Velocity**:
+   - Waiting for a public Google Maps rating to drop from 4.8 to 4.2 stars takes weeks. By then, dozens of patients have already left.
+   - Businesses need a **leading indicator**: an early-warning telemetry system that catches complaint spikes in real time.
+4. **AI Hallucinations & The Evidence Deficit**:
+   - Generic AI tools produce summaries like *"Customers complain about wait times"*, but operators cannot take action without knowing who said it, when, and whether the quote is real.
 
-2. **Vague Sentiment Percentages vs. Operational Root Causes**:
-   - Telling a clinic director that their sentiment is "78% positive" provides **zero actionable insight**.
-   - An operational leader needs to know: *Which exact department has a bottleneck?* Is it pharmacy billing, valet parking, or waiting times? Generic dashboards aggregate sentiment into meaningless pie charts instead of isolating the operational root cause.
-
-3. **Complaint Velocity & Lagging Indicators**:
-   - By the time a business's public Google Maps score drops from 4.8 to 4.2 stars, **dozens of customers have already churned**.
-   - Public star ratings are a lagging indicator. Operators need a **leading indicator**: an early-warning telemetry system that detects sudden spikes in specific complaint velocity ($\Delta \text{Volume}_{\text{theme}} / \text{Baseline}$) over a rolling 7-day window.
-
-4. **The LLM Hallucination & Evidence Deficit**:
-   - When traditional generative AI tools produce summaries like *"Customers love the doctors but complain about waiting times"*, operators cannot act on it because there is no proof trail.
-   - Operators cannot reprimand staff or alter clinical workflows based on an AI summary without knowing: *Who said it? When? On which platform? What was the exact verbatim text?*
-
-### RepScan's Solution
-RepScan provides an end-to-end intelligence pipeline that:
-- Ingests reviews continuously from Google Maps and Instagram.
-- Uses **Sarvam AI** Language Identification (LID) and translation to accurately interpret regional dialects and code-mixed slang into structured English without losing emotional nuance.
-- Groups reviews into operational department themes and tracks complaint velocity spikes.
-- Provides a **LangGraph-driven RAG Intelligence Assistant** that delivers structured executive briefings grounded strictly in verifiable customer citations.
+### ⚙️ How RepScan Solves It
+- Ingests reviews continuously from Google Maps & Instagram.
+- Uses **Sarvam AI** to translate 10+ Indic languages and code-mixed slang into clean English while preserving 100% of the emotion.
+- Categorizes feedback into operational departments and computes weekly complaint velocity.
+- Uses a **LangGraph RAG Assistant** that produces executive briefings tied directly to real review citations.
 
 ---
 
 ## 2. What Was the Outcome?
 
-### Quantitative & Architectural Outcomes
-1. **Multi-Dialect Coverage (10+ Indic Languages)**:
-   - Integrated specialized LID and translation models supporting Hindi, Telugu, Tamil, Kannada, Bengali, Marathi, Gujarati, Punjabi, Malayalam, and Odia.
-   - Preserves 100% of contextual sentiment on code-mixed reviews (Hinglish/Telugish) that standard English LLMs miscategorize.
-2. **Automated Root-Cause Isolation**:
-   - Reviews are automatically categorized into operational clusters (e.g., Wait Times, Billing, Staff Courtesy, Cleanliness, Food Quality) with zero manual tagging.
-3. **Complaint Velocity Early Warning**:
-   - Implemented statistical velocity tracking ($\Delta \text{Week-over-Week}$) that alerts operators when negative friction in a specific department surges by $+20\%$ or more before public ratings plunge.
-4. **Zero-Hallucination Grounded AI Assistant**:
-   - Built a LangGraph agent that rejects hallucinated reviews, binds every insight to exact review citations, sanitizes technical database artifacts, and calculates deterministic confidence levels (`High`, `Medium`, `Low`).
-5. **Local Competitor Radar**:
-   - Automated geographic radius tracking (3km to 10km) that benchmarks star rating leads, review volume deltas, and competitive strengths against neighboring rivals.
-6. **Automated Executive Briefings**:
-   - Automated generation of weekly intelligence summaries and downloadable branded executive PDFs for business stakeholders.
+### 🎯 30-Second Interview Pitch
+> *"We delivered a production-ready intelligence platform that translates 10+ regional Indian dialects, isolates operational bottlenecks, catches complaint surges before public ratings drop, and provides an executive RAG assistant that never hallucinates."*
+
+### 📊 Key Measurable Outcomes
+- **10+ Regional Dialects Supported**: Hindi, Telugu, Tamil, Kannada, Bengali, Marathi, Gujarati, Punjabi, Malayalam, and Odia.
+- **Automated Root-Cause Isolation**: Reviews are automatically grouped into operational departments (Wait Times, Billing, Staff Courtesy, Cleanliness).
+- **Complaint Velocity Early Warning**: Alerts operators when complaints in any department spike by $+20\%$ week-over-week.
+- **Zero-Hallucination AI Assistant**: Built a LangGraph agent with deterministic guardrails that verify real review IDs and calculate confidence levels (`High`, `Medium`, `Low`).
+- **Competitor Radar**: Automated 3km–10km geographic radius tracking comparing star ratings and sentiment against neighboring venues.
+- **Executive PDF Reports**: Generates automated weekly intelligence briefings and downloadable branded PDFs.
 
 ---
 
-## 3. What Tech Stack Did I Choose, Why, and How It Suits the Project
+## 3. What Tech Stack Did I Choose & Why?
 
-| Layer | Technology | Why Chosen & Why Suited |
-| :--- | :--- | :--- |
-| **Frontend** | **React 19 + TypeScript + Vite** | Blazing-fast compilation, strict type safety across shared schemas, modern component composition, and optimal bundle size for responsive dashboards. |
-| **Styling & UI** | **Tailwind CSS v4** | Handcrafted dark minimal design system (`#0a0a0a` canvas, `#171717` surfaces, `#262626` borders, `#4ade80` accent). Eliminates CSS bloat with zero runtime overhead. |
-| **Animation** | **GSAP (GreenSock) + ScrollTrigger** | Hardware-accelerated 60fps animations for scroll-driven timelines, interactive state transitions, and canvas background choreography that standard CSS cannot match. |
-| **Backend API Gateway** | **Node.js + Express + TypeScript** | Non-blocking, event-driven async I/O ideal for managing concurrent API traffic, multi-tenant authentication, webhook handling, and REST routing. |
-| **Relational Database** | **PostgreSQL (Supabase)** | Strict ACID compliance, relational integrity across multi-tenant schemas (`users`, `businesses`, `feedback`, `competitors`), and robust SQL aggregation capabilities. |
-| **AI / RAG Microservice** | **Python 3.11 + FastAPI** | Native home for the AI/ML ecosystem. FastAPI provides high-speed async endpoints with native Pydantic schema validation for LLM payloads. |
-| **RAG Orchestration** | **LangGraph + LangChain** | StateGraph state machine architecture allows cyclical node workflows, persistent multi-turn memory (`MemorySaver`), and deterministic guardrail validation. |
-| **LLM Provider** | **Mistral AI (`mistral-large` / `mistral-small`)** | Superior reasoning, strict adherence to structured JSON schemas (`with_structured_output`), low latency, and highly cost-effective token economics compared to GPT-4o. |
-| **Vernacular / Code-Mixed AI** | **Sarvam AI** | Purpose-built language models trained on Indian dialects, providing high accuracy on code-mixed translation (Hinglish/Telugish) that mainstream LLMs mangle. |
-| **Vector Database** | **ChromaDB** | High-performance, lightweight dense vector storage for semantic review similarity search, filtered by tenant `business_id` and date bounds. |
-| **Data Ingestion** | **Google Places API & Apify Instagram Actors** | Automated extraction of public reviews, ratings, and Instagram comment threads with zero client-side API configuration required. |
+### 🎯 30-Second Interview Pitch
+> *"We chose a decoupled architecture: React 19 and Tailwind on the frontend for high-performance minimal UI; Node.js and PostgreSQL for fast I/O, multi-tenant auth, and relational CRUD; and Python with FastAPI, LangGraph, ChromaDB, and Mistral for heavy AI and vector compute."*
+
+### 🛠️ Layer Breakdown
+
+| Layer | Technology | Why This Tech? | How It Fits RepScan |
+| :--- | :--- | :--- | :--- |
+| **Frontend** | **React 19 + TypeScript + Vite** | Blazing-fast compilation, strict type safety, modular components. | Powers the responsive multi-tenant dashboard and review inspection views. |
+| **Styling** | **Tailwind CSS v4** | Handcrafted dark minimal design with zero runtime overhead. | Eliminates bloated CSS files and matches modern developer aesthetic. |
+| **Animation** | **GSAP + ScrollTrigger** | Hardware-accelerated 60fps animations. | Provides smooth scroll-linked timeline animations and canvas backgrounds. |
+| **API Gateway** | **Node.js + Express** | High-throughput, non-blocking async I/O. | Handles client auth, JWT sessions, route validation, and database pooling. |
+| **Database** | **PostgreSQL (Supabase)** | Strict ACID compliance, relational integrity, fast aggregations. | Stores users, businesses, reviews, sentiment metrics, and competitor benchmarks. |
+| **AI Service** | **Python + FastAPI** | Native AI/ML ecosystem, fast async endpoints, Pydantic schemas. | Runs the LangGraph RAG agent, embeddings, and report generation microservices. |
+| **RAG Agent** | **LangGraph + LangChain** | State machine architecture with multi-turn memory. | Controls RAG execution with deterministic nodes and guardrail validation. |
+| **LLM** | **Mistral AI (`mistral-large`)** | High reasoning capability, strict JSON schema output, low latency. | Generates structured executive briefings at a fraction of GPT-4o's cost. |
+| **Vernacular AI**| **Sarvam AI** | Purpose-built language models for Indian regional languages. | Translates code-mixed Hinglish and regional dialects with high fidelity. |
+| **Vector DB** | **ChromaDB** | Fast, lightweight dense vector storage. | Performs semantic similarity search over reviews scoped by tenant `business_id`. |
 
 ---
 
-## 4. What Technical Approaches Did We Consider? (Tradeoffs & Decisions)
+## 4. What Tech Approaches Did We Consider?
 
-### 1. Decoupled Microservices vs. Single Monolith
-- **Option Considered A**: Monolithic Python application (FastAPI for both API/CRUD and AI).
-  - *Tradeoff*: Python handles high-concurrency connection pooling, session management, and relational CRUD with higher memory overhead and less concurrency efficiency than Node.js.
-- **Option Considered B**: Monolithic Node.js application (using LangChain.js and JS vector stores).
-  - *Tradeoff*: Python's AI ecosystem (LangGraph, ChromaDB, Hugging Face, PyDantic, data science tooling) is substantially more mature, stable, and feature-rich than JavaScript equivalents.
-- **Decision**: **Decoupled Architecture**: Node.js/Express acts as the client-facing API Gateway and transactional data hub; Python/FastAPI acts as the isolated, stateless AI compute engine.
+### 🎯 30-Second Interview Pitch
+> *"We made 4 key architectural decisions: decoupling the web gateway from AI compute, using LangGraph instead of linear chains, using hybrid retrieval instead of vector-only search, and staging scraping asynchronously in the background."*
 
-### 2. LangGraph StateGraph vs. Linear RAG Chains
-- **Option Considered**: Standard linear retrieval chain (`RetrievalQA` or sequential LCEL pipe).
-  - *Tradeoff*: Linear chains fail gracefully when handling edge cases like 0 reviews (empty state), filter mismatches, or multi-turn conversational follow-ups.
-- **Decision**: **LangGraph StateGraph**: Models the RAG assistant as a deterministic 4-node state machine (`prepare_query` $\rightarrow$ `retrieve_context` $\rightarrow$ `generate_grounded_answer` $\rightarrow$ `verify_and_format_proof`). This allows fast-path zero-review short-circuiting, source verification guardrails, and conversation persistence via `MemorySaver`.
+### ⚖️ The 4 Major Tradeoffs
 
-### 3. Hybrid Retrieval (Relational Metrics + Vector Search) vs. Vector-Only RAG
-- **Option Considered**: Dumping all reviews into a vector database and asking the LLM to aggregate numbers (e.g., *"How many 1-star reviews did we receive this month?"*).
-  - *Tradeoff*: Vector databases cannot perform exact mathematical aggregations. The LLM would retrieve 8 sample reviews and hallucinate total counts and percentages.
-- **Decision**: **Hybrid Retrieval**: PostgreSQL is the single source of truth for exact quantitative metrics (counts, star ratings, date bounds, sentiment percentages), while ChromaDB handles semantic similarity search for qualitative themes. The prompt injects both.
+#### 1. Decoupled Microservices vs. Single Monolith
+- **Considered**: A single Python monolith or single Node.js monolith.
+- **Tradeoff**: Node.js is superior for async web traffic, auth, and DB CRUD. Python is vastly superior for AI libraries, ChromaDB, and LangGraph.
+- **Decision**: **Decoupled Architecture**: Node.js handles API gateway & database CRUD; Python FastAPI handles AI compute.
 
-### 4. Direct Client Scraping vs. Server-Side Staged Ingestion
-- **Option Considered**: Fetching reviews synchronously in the frontend during user login.
-  - *Tradeoff*: Third-party scraping can take 15–45 seconds and easily hits rate limits or timeouts, destroying user experience.
-- **Decision**: **Asynchronous Ingestion Pipeline**: Reviews are fetched server-side into a raw staging table, normalized, passed to Sarvam AI for translation, and embedded in background batches.
+#### 2. LangGraph StateGraph vs. Linear RAG Chains
+- **Considered**: A standard linear LangChain LCEL pipeline (`query -> retrieve -> generate`).
+- **Tradeoff**: Linear chains break on edge cases (like new accounts with 0 reviews) and cannot enforce post-generation validation.
+- **Decision**: **LangGraph StateGraph**: A 4-node state machine with fast-path exits for empty states and post-generation source verification.
+
+#### 3. Hybrid Retrieval (SQL + Vectors) vs. Vector-Only RAG
+- **Considered**: Dumping all reviews into a vector database and asking the LLM: *"How many 1-star reviews did we get?"*
+- **Tradeoff**: Vector search cannot do math. The LLM retrieves 8 random reviews and hallucinates the numbers.
+- **Decision**: **Hybrid Retrieval**: PostgreSQL computes exact numbers (counts, star averages, sentiment percentages); ChromaDB finds semantic review excerpts. Both are passed to the prompt.
+
+#### 4. Asynchronous Staging vs. Synchronous Client Scraping
+- **Considered**: Scraping Google Maps reviews live when a user loads the dashboard.
+- **Tradeoff**: Scraping takes 15–45 seconds. Synchronous calls cause HTTP timeouts and horrible UX.
+- **Decision**: **Staged Ingestion**: Scrapers write raw reviews to a database staging table, and background workers process them asynchronously.
 
 ---
 
 ## 5. How Do Different Components Communicate?
 
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                          COMMUNICATION TOPOLOGY                        │
-└────────────────────────────────────────────────────────────────────────┘
+### 🎯 30-Second Interview Pitch
+> *"Communication follows a clean 3-tier pattern: Client to Node.js via HTTPS REST with JWTs; Node.js to PostgreSQL via connection pooling; and Node.js to Python AI via internal REST with shared secret headers and Pydantic/Zod schema validation."*
 
- [ Client Frontend (React 19) ]
-         │
-         │  HTTPS / JSON (REST) + Bearer JWT Auth
-         ▼
- [ API Gateway / Backend (Node.js / Express) ]
-         │
-         ├───────────────────────────────────────────┐
-         │ PostgreSQL Protocol                       │ Internal HTTP / REST
-         │ (Supabase Client + RLS)                   │ Shared API Secret + Pydantic/Zod Schemas
-         ▼                                           ▼
- [ Relational DB (PostgreSQL) ]             [ AI Service (Python / FastAPI) ]
-   - Businesses, Users, Feedback              - LangGraph RAG Agent
-   - Analyzed Metrics, Competitors            - ChromaDB Vector Store
-                                                     │
-                                                     ├───────────────┬───────────────┐
-                                                     ▼               ▼               ▼
-                                                Mistral AI       Sarvam AI       ChromaDB
-                                                (Chat/RAG)      (LID/Translate)  (Embeddings)
+### 📡 Communication Flow
+
+```
+[ Client (React 19) ]
+        │
+        │  HTTPS / REST (JWT Bearer Token)
+        ▼
+[ API Gateway (Node.js / Express) ]
+        │
+        ├───────────────────────────────────────────┐
+        │ PostgreSQL Protocol (Supabase Pooling)    │ Internal HTTP / REST
+        ▼                                           ▼
+[ Database (PostgreSQL) ]                  [ AI Service (Python / FastAPI) ]
+  - businesses, feedback                     - LangGraph RAG Engine
+  - weekly_metrics, competitors              - ChromaDB Vector Store
+                                                    │
+                                                    ├──────────────┬──────────────┐
+                                                    ▼              ▼              ▼
+                                                Mistral AI     Sarvam AI      ChromaDB
 ```
 
-1. **Client to Backend**:
-   - React communicates with Node.js via secure HTTPS REST endpoints.
-   - Authentication is handled using Supabase Auth JWTs passed in `Authorization: Bearer <token>` headers.
-2. **Backend to Database**:
-   - Node.js connects to PostgreSQL using Supabase client pooling.
-   - Multi-tenancy is enforced at the query level using `business_id` scoping and relational foreign keys.
-3. **Backend to AI Microservice**:
-   - Service-to-service internal REST communication over a private network.
-   - Node.js sends structured JSON payloads (`RagChatServicePayload`, `FeedbackProcessPayload`) validated by TypeScript schemas; FastAPI validates them using Pydantic models.
-4. **AI Microservice to External Providers**:
-   - Python uses `httpx.AsyncClient` with connection pooling, timeouts (90s), and exponential retries to call Mistral AI and Sarvam AI APIs.
+- **Client $\rightarrow$ Backend**: React calls Node.js REST endpoints passing JWT tokens in the `Authorization` header.
+- **Backend $\rightarrow$ Database**: Node.js queries Supabase PostgreSQL using connection pooling scoped by `business_id`.
+- **Backend $\rightarrow$ AI Service**: Node.js sends structured JSON payloads to Python FastAPI over internal HTTP with shared API secret headers.
+- **AI Service $\rightarrow$ External LLMs**: Python uses async HTTPX with connection pooling and retries to call Mistral AI and Sarvam AI.
 
 ---
 
-## 6. What Happens from User Action to Response? (End-to-End Lifecycles)
+## 6. What Happens from User Action to Response?
 
-### Lifecycle A: The RAG Assistant Query ("Why are wait times spiking this week?")
+### 🎯 Lifecycle A: Asking a Question in the AI Chat
+*Scenario: An operator asks: "Why are wait times spiking this week?"*
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User as Operator
-    participant FE as Frontend (React 19)
-    participant BE as Backend (Node.js)
-    participant PG as PostgreSQL (Supabase)
-    participant AI as AI Service (FastAPI)
-    participant VEC as ChromaDB
-    participant LLM as Mistral AI
-
-    User->>FE: Types query: "Why are wait times spiking?"
-    FE->>BE: POST /api/v1/chat (query, business_id, token)
-    BE->>BE: Validate JWT & verify tenant permissions
-    BE->>PG: Query structured metrics (review count, avg rating, theme counts)
-    PG-->>BE: Returns exact SQL counts & distributions
-    BE->>AI: POST /api/v1/chat (query, history, structured_metrics, filters)
-    
-    rect rgb(20, 20, 20)
-        Note over AI,LLM: LangGraph StateMachine Execution
-        AI->>AI: Node 1 (prepare_query): Validate filters & sanitize state
-        AI->>VEC: Node 2 (retrieve_context): Dense embedding search (k=8)
-        VEC-->>AI: Returns 8 relevant reviews with raw_item_ids
-        AI->>LLM: Node 3 (generate_grounded_answer): Structured prompt with exact context
-        LLM-->>AI: Returns Pydantic structured output (answer, sources, confidence)
-        AI->>AI: Node 4 (verify_and_format_proof): Check raw_item_ids, sanitize UUIDs, compute confidence
-    end
-
-    AI-->>BE: Returns RagChatResponse JSON
-    BE->>PG: Optionally logs query trace for audit
-    BE-->>FE: 200 OK with clean markdown briefing & verified sources
-    FE-->>User: Renders formatted executive brief with citation tags
-```
+1. **User Action**: The operator types the question in the dashboard and clicks Send.
+2. **Gateway Authentication**: React sends `POST /api/v1/chat` to Node.js with the query, active `business_id`, and JWT.
+3. **Structured Metrics Query**: Node.js queries PostgreSQL for the business's exact numbers (total reviews, average star rating, top themes, date range).
+4. **Handoff to AI Service**: Node.js sends the question + conversation history + PostgreSQL numbers to Python FastAPI (`POST /api/v1/chat`).
+5. **LangGraph Execution**:
+   - `prepare_query`: Validates input and filters.
+   - `retrieve_context`: Queries ChromaDB for the 8 most relevant review excerpts for this business.
+   - `generate_grounded_answer`: Injects SQL numbers + review excerpts into Mistral AI using structured Pydantic output (`LLMRagOutput`).
+   - `verify_and_format_proof`: Verifies returned review IDs against real database IDs, cleans any leaked UUIDs, and calculates confidence (`High`/`Medium`/`Low`).
+6. **Delivery**: Python returns JSON $\rightarrow$ Node.js logs trace $\rightarrow$ React renders a clean executive briefing with verified citations.
 
 ---
 
-### Lifecycle B: Review Ingestion & Multi-Dialect Processing
+### 🎯 Lifecycle B: Continuous Review Ingestion
+*Scenario: Background job runs daily to sync customer reviews.*
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant CRON as Scheduler / Webhook
-    participant BE as Backend (Node.js)
-    participant EXT as Google Places / Apify
-    participant PG as PostgreSQL
-    participant AI as AI Service (FastAPI)
-    participant SAR as Sarvam AI (LID & Translate)
-    participant VEC as ChromaDB
+1. **Trigger**: Scheduled cron job triggers `syncBusinessReviews()`.
+2. **Extraction**: Google Places API or Apify Instagram Actor fetches new reviews.
+3. **Staging**: Raw reviews are saved to PostgreSQL `feedback` table with `status = 'pending'`.
+4. **AI Processing**: Node.js sends the batch to Python `POST /api/v1/feedback/process`:
+   - **Sarvam AI** detects the language; translates Hinglish/regional slang into English.
+   - Model extracts sentiment score and operational themes.
+   - **ChromaDB** creates and stores vector embeddings tagged with `business_id`.
+5. **Metric Calculation**: Node.js updates records to `analyzed` and recalculates week-over-week complaint velocity. If wait-time complaints spike by $>+20\%$, a surge alert is triggered.
 
-    CRON->>BE: Trigger sync for Business
-    BE->>EXT: Fetch latest public reviews
-    EXT-->>BE: Raw review objects (Google Maps / Instagram)
-    BE->>PG: Batch insert into staging table (status = 'pending')
-    BE->>AI: POST /api/v1/feedback/process (batch of raw items)
-    
-    loop For Each Raw Review
-        AI->>SAR: Detect language code & code-mixing (LID)
-        alt Language is Indic or Code-Mixed (Hinglish/Telugish)
-            AI->>SAR: Translate to formal English
-            SAR-->>AI: Return translated text & confidence
-        else English
-            AI->>AI: Pass through original text
-        end
-        AI->>AI: Classify sentiment score & operational themes
-        AI->>VEC: Generate embeddings & store with business metadata
-    end
+---
 
-    AI-->>BE: Processed feedback records (sentiment, themes, translation)
-    BE->>PG: Update feedback table & recompute weekly complaint velocity
-    BE->>PG: Trigger surge alert if friction velocity > +20%
+## 7. What Happens When Something Breaks?
+
+### 🎯 30-Second Interview Pitch
+> *"We designed multiple layers of defense: circuit breakers and statistical fallbacks if external LLMs fail, zero-review fast-paths to avoid hallucinations on empty accounts, exponential backoff retries for translation APIs, and regex sanitization to catch leaked IDs."*
+
+### 🛡️ Failure Scenarios & Mitigations
+
+```
+┌─────────────────────────────────┬────────────────────────────────────────────────────────┐
+│ WHAT BROKE?                     │ HOW REPSCAN HANDLES IT AUTOMATICALLY                   │
+├─────────────────────────────────┼────────────────────────────────────────────────────────┤
+│ Mistral AI API is Down (503)   │ Circuit breaker triggers: returns a friendly error to  │
+│                                 │ the user while keeping PostgreSQL dashboards working.  │
+├─────────────────────────────────┼────────────────────────────────────────────────────────┤
+│ Sarvam Translation Rate Limited │ Exponential backoff with jitter (3 retries). If still  │
+│                                 │ failing, saves original text and flags for later sync. │
+├─────────────────────────────────┼────────────────────────────────────────────────────────┤
+│ Business Has Zero Reviews       │ Fast-path guardrail: intercepts query before calling   │
+│                                 │ LLM, saves token costs, and returns onboarding prompt. │
+├─────────────────────────────────┼────────────────────────────────────────────────────────┤
+│ LLM Hallucinates a Review ID    │ Verification node drops any citations not present in   │
+│                                 │ the retrieved candidate list; lowers confidence score. │
+├─────────────────────────────────┼────────────────────────────────────────────────────────┤
+│ Database Connection Spike       │ Supabase Supavisor connection pooling prevents         │
+│                                 │ pool exhaustion and manages queued connections.        │
+└─────────────────────────────────┴────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 7. What Happens When Something Breaks? (Failure Modes & Resilience)
-
-| Failure Scenario | Impact | Built-in Mitigation & Resilience Strategy |
-| :--- | :--- | :--- |
-| **External AI Provider Outage (Mistral down/503)** | AI Chat unavailable | **Circuit Breaker & Fallback**: Caught in `generate_grounded_answer_node`. The system returns an `AIServiceException` with user-friendly messaging while falling back to PostgreSQL statistical metrics so dashboards remain fully operational. |
-| **Sarvam AI Rate Limit / Timeout** | Ingestion pipeline translation bottleneck | **Exponential Backoff with Jitter**: In `sarvam.py`, calls use retries with exponential backoff. If translation fails, raw content is preserved with `is_translated = False`, allowing sentiment extraction to proceed on fallback models without dropping the review. |
-| **Zero Reviews / New Tenant Onboarding** | Querying a business with no data | **Zero-Review Guardrail Fast-Path**: Intercepted in `generate_grounded_answer_node` before reaching the LLM. Returns an onboarding response saving token cost and avoiding hallucinations. |
-| **LLM Leaking Internal Database IDs** | Messy UI containing UUID strings | **Regex Sanitization Guardrail**: In Node 4 (`verify_and_format_proof`), regular expressions actively strip raw UUIDs and technical artifacts from the answer text before sending it to the client. |
-| **Database Connection Pool Exhaustion** | Backend slowdown under spike load | **Connection Management**: Supabase Supavisor connection pooling with strict timeout parameters and transactional rollbacks to prevent dirty reads. |
-| **Frontend Network Failure / Token Expiry** | User action fails | **Axios Interceptors & Error Boundaries**: Client automatically refreshes expired sessions or redirects to `/sign-in` without crashing the application shell. |
-
----
-
-## 8. Complete Architecture and Workflow of the System
+## 8. Complete Architecture & System Workflow
 
 ```mermaid
 graph TD
-    subgraph ClientLayer ["1. CLIENT TIER (Browser / React 19)"]
-        UI["Landing & Dashboard UI"]
-        GSAP["GSAP Animation Engine"]
-        Context["BusinessContext (Multi-Tenant State)"]
-        UI --> Context
+    subgraph Tier1 ["1. CLIENT TIER (React 19 + Vite)"]
+        UI["Landing Page & Dashboard UI"]
+        State["Multi-Tenant BusinessContext"]
+        UI --- State
     end
 
-    subgraph GatewayLayer ["2. API GATEWAY TIER (Node.js / Express / TypeScript)"]
-        Auth["Auth & Multi-Tenant Middleware"]
-        Router["Express Routers (/api/v1)"]
-        AnalyticsSvc["Analytics & Velocity Engine"]
-        IngestionSvc["Platform Ingestion Service"]
-        AISvcProxy["AI Service Client (HTTP/REST)"]
+    subgraph Tier2 ["2. GATEWAY TIER (Node.js / Express / TypeScript)"]
+        AuthMid["JWT Auth & Tenant Scoping"]
+        AnalyticsEngine["Analytics & Complaint Velocity Engine"]
+        IngestionEngine["Review Ingestion & Scheduler"]
+        AIClient["Internal AI Service Client"]
         
-        Router --> Auth
-        Auth --> AnalyticsSvc
-        Auth --> IngestionSvc
-        Auth --> AISvcProxy
+        AuthMid --> AnalyticsEngine
+        AuthMid --> IngestionEngine
+        AuthMid --> AIClient
     end
 
-    subgraph DataLayer ["3. PERSISTENCE TIER (Supabase / PostgreSQL)"]
-        PG_Biz["businesses"]
-        PG_Feedback["feedback (Normalized & Translated)"]
-        PG_Metrics["weekly_metrics (Complaint Velocity)"]
-        PG_Comp["competitors (Geo-Radius Benchmarks)"]
+    subgraph Tier3 ["3. DATABASE TIER (Supabase PostgreSQL)"]
+        DB_Biz["businesses"]
+        DB_Feedback["feedback (Normalized & Translated)"]
+        DB_Metrics["weekly_metrics (Friction Spikes)"]
+        DB_Comp["competitors (Local Radius Benchmarks)"]
     end
 
-    subgraph AIServiceLayer ["4. AI & INTELLIGENCE TIER (Python / FastAPI)"]
-        RAGRouter["/api/v1/chat (LangGraph Engine)"]
-        FeedbackRouter["/api/v1/feedback/process"]
-        BriefRouter["/api/v1/briefs/generate"]
+    subgraph Tier4 ["4. AI SERVICE TIER (Python FastAPI)"]
+        RAGAgent["LangGraph RAG Assistant"]
+        Chroma["ChromaDB Vector Store"]
+        Sarvam["Sarvam AI (LID & Translation)"]
+        Mistral["Mistral AI (Structured LLM)"]
         
-        LangGraph["LangGraph StateGraph"]
-        ChromaStore["ChromaDB Vector Store"]
-        SarvamModule["Sarvam AI (LID & Translation)"]
-        MistralModule["Mistral AI (Structured LLM)"]
-        
-        RAGRouter --> LangGraph
-        FeedbackRouter --> SarvamModule
-        LangGraph --> ChromaStore
-        LangGraph --> MistralModule
+        RAGAgent --> Chroma
+        RAGAgent --> Mistral
     end
 
-    subgraph ExternalSources ["5. EXTERNAL DATA & MODEL PROVIDERS"]
-        GoogleMaps["Google Places API / Maps Crawler"]
+    subgraph Tier5 ["5. EXTERNAL DATA PROVIDERS"]
+        GoogleMaps["Google Places API"]
         Instagram["Instagram Graph / Apify"]
-        MistralAPI["Mistral AI API"]
-        SarvamAPI["Sarvam API"]
     end
 
-    %% Wiring
-    ClientLayer <-->|HTTPS / REST| GatewayLayer
-    AnalyticsSvc <-->|SQL Queries| DataLayer
-    IngestionSvc <-->|Staging Inserts| DataLayer
-    AISvcProxy <-->|Internal REST| AIServiceLayer
-    IngestionSvc <--> ExternalSources
-    MistralModule <--> MistralAPI
-    SarvamModule <--> SarvamAPI
+    %% Connections
+    Tier1 <==>|HTTPS / JSON REST| Tier2
+    AnalyticsEngine <==>|SQL Queries| Tier3
+    IngestionEngine <==>|Batch Staging| Tier3
+    AIClient <==>|Internal REST| Tier4
+    IngestionEngine <==>|Fetch Reviews| Tier5
 ```
 
 ---
 
-## 9. RAG Agent Complete and Detailed Workflow
+## 9. RAG Agent Complete Workflow (LangGraph)
 
-The conversational intelligence assistant in RepScan is built on **LangGraph**, executing a multi-stage **StateGraph** with strict grounding guardrails.
+The RAG assistant in RepScan is built with **LangGraph** as a 4-node state machine that enforces strict zero-hallucination guardrails:
 
 ```mermaid
-flowchart TD
-    START([User Query Submitted]) --> Node1["Node 1: prepare_query_node<br/>• Sanitize input<br/>• Parse tenant filters (date, rating, platform)"]
-    
-    Node1 --> Node2["Node 2: retrieve_context_node<br/>• Run ChromaDB dense vector search (k=8)<br/>• Bind PostgreSQL structured context"]
-    
-    Node2 --> CheckZero{"Zero Reviews in Context?"}
-    
-    CheckZero -- Yes --> FastPath["Fast-Path Zero-Review Guardrail<br/>• Return friendly onboarding message<br/>• Set Confidence: Low<br/>• Skip LLM call (Save Tokens)"]
-    
-    CheckZero -- No --> Node3["Node 3: generate_grounded_answer_node<br/>• Format executive brief context<br/>• Inject conversation history<br/>• Invoke Mistral AI with Pydantic Structured Output<br/>• Temperature = 0.1"]
-    
-    Node3 --> Node4["Node 4: verify_and_format_proof_node<br/>• Sanitize leaked technical UUIDs via Regex<br/>• Validate returned sources against ChromaDB IDs<br/>• Calculate deterministic confidence (High/Med/Low)<br/>• Append verified citations"]
-    
-    FastPath --> END([Return RagChatResponse])
-    Node4 --> END
+flowchart LR
+    A["Node 1:<br/>prepare_query"] --> B["Node 2:<br/>retrieve_context"]
+    B --> Check{"0 Reviews?"}
+    Check -- Yes --> Fast["Fast-Path:<br/>Onboarding Prompt"]
+    Check -- No --> C["Node 3:<br/>generate_answer"]
+    C --> D["Node 4:<br/>verify_proof"]
+    D --> End([Clean Executive Brief])
+    Fast --> End
 ```
 
-### Detailed Node Breakdown
+### 🔍 Step-by-Step Node Breakdown
 
-#### 1. `prepare_query_node`
-- Extracts the raw user query, active tenant `business_id`, date filters, platform filters, and conversation history.
-- Normalizes query strings and ensures all inputs conform to `RagChatState`.
-
-#### 2. `retrieve_context_node`
-- Invokes the `retriever_runnable` which executes a hybrid retrieval:
-  - **Vector Retrieval**: Queries ChromaDB with the semantic embedding of the query filtered strictly by `business_id`.
-  - **Relational Context**: Binds the structured metrics pre-calculated from PostgreSQL (total review count, average star rating, sentiment breakdown, top operational themes).
-
-#### 3. `generate_grounded_answer_node`
-- **Zero-Review Fast-Path**: If `total_reviews == 0`, immediately short-circuits with a friendly onboarding response without calling the LLM.
-- **System Prompt & Tone**: Instructs the model to act as an executive operations advisor:
-  - Structure answers into: **Executive Overview**, **Core Themes/Issues**, and **Recommended Action Steps**.
-  - BANS inventing quotes or outputting raw database UUIDs.
-- **Pydantic Structured Output**:
-  ```python
-  class LLMRagOutput(BaseModel):
-      answer: str
-      claimed_confidence: Literal["High", "Medium", "Low"]
-      limitation_note: str | None
-      sources: list[dict[str, Any]]
-  ```
-
-#### 4. `verify_and_format_proof_node`
-- **Regex Cleaning**: Strips any leaked database IDs or raw formatting glitches using regular expression replacements.
-- **Source Verification**: Cross-checks every entry in `sources` against the retrieved candidate documents in `retrieved_docs`. Drops any fabricated references.
-- **Confidence Computation**:
-  - `High`: $\ge 5$ matching retrieved reviews with data across the requested timeframe.
-  - `Medium`: $1$ to $4$ reviews matching, or minor filter constraints.
-  - `Low`: Insufficient reviews, empty results, or data gaps.
+1. **Node 1: `prepare_query_node`**:
+   - Sanitizes user input and parses active filters (dates, platforms, star ratings).
+2. **Node 2: `retrieve_context_node` (Hybrid Retrieval)**:
+   - Queries ChromaDB for the 8 most relevant semantic review excerpts for this `business_id`.
+   - Combines these with exact quantitative metrics pre-calculated from PostgreSQL.
+3. **Node 3: `generate_grounded_answer_node`**:
+   - If 0 reviews exist, triggers the **fast-path exit** immediately (saving token cost).
+   - Injects structured metrics and review excerpts into Mistral AI.
+   - Enforces a Pydantic schema (`LLMRagOutput`) requiring an executive overview, root-cause themes, evidence quotes, and action recommendations.
+4. **Node 4: `verify_and_format_proof_node` (Guardrails)**:
+   - **Regex Sanitization**: Strips any leaked database UUIDs from the text.
+   - **Source Verification**: Verifies that every cited review actually exists in the retrieved documents; drops any hallucinated references.
+   - **Confidence Calculation**: Computes `High`, `Medium`, or `Low` based on review volume and data completeness.
 
 ---
 
 ## 10. How Will You Scale It?
 
-When scaling RepScan from hundreds of locations to **hundreds of thousands of locations and millions of reviews**, the architecture scales along five distinct vectors:
+### 🎯 30-Second Interview Pitch
+> *"To scale from hundreds of businesses to hundreds of thousands, we scale across 5 pillars: PostgreSQL range and hash partitioning, migrating ChromaDB to a distributed Qdrant cluster, using Redis BullMQ workers for scraping, adding semantic caching to answer repeated queries in 10ms, and deploying on auto-scaling containers."*
 
-### 1. Database Scaling & Partitioning (PostgreSQL)
-- **Table Partitioning**: Implement PostgreSQL declarative range partitioning on the `feedback` table by `created_at` (monthly partitions) and hash partitioning by `business_id`.
-- **Read Replicas**: Route heavy analytics queries (weekly metric aggregation, trend calculations, competitor benchmarking) to read-only replicas, keeping the primary instance dedicated to writes and transactions.
-- **Connection Pooling**: Deploy **Supavisor** / **PgBouncer** in transaction mode to handle tens of thousands of concurrent client connections with minimal memory footprint.
+### 🚀 The 5 Scaling Pillars
 
-### 2. Vector Store Scaling (ChromaDB $\rightarrow$ Distributed Vector Search)
-- **Migrate to Qdrant or Milvus Cluster**: Transition ChromaDB to a horizontally scalable distributed vector database (e.g., Qdrant or Milvus) with native multi-tenant payload filtering (`tenant_id = business_id`).
-- **HNSW Index Tuning**: Configure Hierarchical Navigable Small World parameters ($M=16$, $efConstruction=100$) for fast sub-50ms approximate nearest neighbor search over millions of vectors.
-
-### 3. Distributed Asynchronous Task Queue (BullMQ & Celery/Temporal)
-- **Decouple Scraping & Processing**: Replace the in-memory Node scheduler with a distributed Redis-backed queue (**BullMQ**) for managing scraper jobs with rate limiting, per-domain concurrency throttles, and automated retry backoffs.
-- **Dedicated AI Worker Nodes**: Offload heavy embedding generation, Sarvam translation batches, and PDF report generation to auto-scaling Celery or Temporal worker pools running on GPU/high-throughput compute instances.
-
-### 4. Multi-Tier Semantic Caching
-- **Redis Semantic Cache**: Implement semantic caching using cosine similarity threshold ($>0.96$) on query embeddings. If a clinic manager asks a question identical or semantically identical to one asked 10 minutes prior, return the cached structured briefing instantly with zero LLM API cost and $<10\text{ms}$ response time.
-
-### 5. Multi-Region Deployment & Edge Delivery
-- **Frontend**: Globally distributed via Edge CDN (Cloudflare / Vercel Edge Network) with immutable asset hashing.
-- **API Gateways**: Containerized Docker instances orchestrated across multiple availability zones using Kubernetes (EKS / GKE) with Horizontal Pod Autoscaling (HPA) driven by CPU and request rate metrics.
+1. **Database Scaling (PostgreSQL)**:
+   - **Table Partitioning**: Partition the `feedback` table by month (`created_at`) and hash-partition by `business_id`.
+   - **Read Replicas**: Direct heavy analytics queries (weekly metric aggregation, competitor benchmarking) to read-only replicas.
+   - **Connection Pooling**: Use **Supavisor** / **PgBouncer** in transaction mode to handle tens of thousands of concurrent connections.
+2. **Vector Store Scaling**:
+   - Migrate ChromaDB to a distributed vector database like **Qdrant** or **Milvus** with multi-tenant payload filtering (`tenant_id = business_id`).
+   - Configure HNSW indexing ($M=16, efConstruction=100$) for sub-50ms search across millions of review embeddings.
+3. **Distributed Background Queues**:
+   - Offload review scraping and translation batches to **Redis + BullMQ** (Node) or **Celery** (Python) with automated retries and domain rate-limiting.
+4. **Multi-Tier Semantic Caching**:
+   - Use Redis to cache query embeddings. If a clinic manager asks a question identical or semantically similar ($>0.96$ cosine similarity) to a recent query, serve the cached answer in $<10\text{ms}$ with zero LLM API cost.
+5. **Containerized Multi-Region Deployment**:
+   - Deploy backend and AI services in Docker containers on Kubernetes (EKS/GKE) with Horizontal Pod Autoscaling (HPA) driven by CPU and request rate.
 
 ---
 
-## Quick Reference Summary for Interviews
+## 💡 Quick 1-Paragraph Interview Pitch
 
-```
-"RepScan is a multi-tenant reputation intelligence platform that solves the regional language 
-and lagging-indicator problem for physical businesses. 
-
-Unlike generic review dashboards that show vague sentiment percentages, RepScan translates 
-code-mixed vernacular (like Hinglish) using Sarvam AI, isolates operational bottlenecks 
-into departmental themes, tracks week-over-week complaint velocity surges, and provides 
-an executive LangGraph RAG assistant that grounds every answer in verifiable citations with 
-zero hallucination."
-```
+> *"RepScan is a multi-tenant customer intelligence platform that solves the regional language and lagging-indicator problem for physical businesses. Unlike generic review dashboards that show vague sentiment percentages, RepScan translates code-mixed vernacular (like Hinglish) using Sarvam AI, groups customer feedback into operational departments, tracks week-over-week complaint velocity surges, and features an executive LangGraph RAG assistant that grounds every answer in verifiable citations with zero hallucination."*
