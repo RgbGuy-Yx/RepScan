@@ -2,15 +2,10 @@ import { useEffect, useRef } from 'react';
 import { Languages, AlertTriangle, Compass } from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import type { ProofItem } from '../../types';
 
 gsap.registerPlugin(ScrollTrigger);
 
-interface LandingShowcaseProps {
-  onOpenProof?: (proof: ProofItem) => void;
-}
-
-export default function LandingShowcase({ onOpenProof: _onOpenProof }: LandingShowcaseProps) {
+export default function LandingShowcase() {
   const sectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {

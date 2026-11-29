@@ -10,12 +10,10 @@ import ReportsView from './pages/ReportsView';
 import CompetitorsView from './pages/CompetitorsView';
 import SettingsView from './pages/SettingsView';
 import AuthView from './pages/AuthView';
-import ProofModal from './components/ProofModal';
 import CreateBusinessModal from './components/CreateBusinessModal';
 import LandingPage from './components/landing/LandingPage';
 
-import type { PageId, ReviewItem } from './types/dashboard';
-import type { ProofItem } from './types';
+import type { PageId } from './types/dashboard';
 import { Loader2 } from 'lucide-react';
 import { useBusiness } from './context/BusinessContext';
 
@@ -95,7 +93,6 @@ export default function App() {
   const navigate = useNavigate();
   const { isAuthenticated } = useBusiness();
 
-  const [selectedReview, setSelectedReview] = useState<ReviewItem | ProofItem | null>(null);
   const [pendingAiQuery, setPendingAiQuery] = useState<string | undefined>(undefined);
   const [isCreateBusinessOpen, setIsCreateBusinessOpen] = useState(false);
 
@@ -121,7 +118,6 @@ export default function App() {
                   navigate('/dashboard');
                 }
               }}
-              onOpenProof={(proof) => setSelectedReview(proof)}
             />
           }
         />
@@ -186,11 +182,11 @@ export default function App() {
           />
           <Route
             path="reviews"
-            element={<ReviewsView onOpenProof={(rev) => setSelectedReview(rev)} />}
+            element={<ReviewsView />}
           />
           <Route
             path="themes"
-            element={<ThemesView onOpenProof={(rev) => setSelectedReview(rev)} />}
+            element={<ThemesView />}
           />
           <Route path="reports" element={<ReportsView />} />
           <Route path="competitors" element={<CompetitorsView />} />
@@ -201,12 +197,6 @@ export default function App() {
         {/* Catch-all Fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-
-      {/* Shared Grounded Proof Drawer Modal */}
-      <ProofModal
-        item={selectedReview}
-        onClose={() => setSelectedReview(null)}
-      />
 
       {/* Create Business Modal */}
       <CreateBusinessModal

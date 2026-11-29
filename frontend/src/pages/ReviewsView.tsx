@@ -16,10 +16,6 @@ import { instagramApi, type InstagramAccount } from '../api/instagramApi';
 import InstagramPostsDrawer from '../components/instagram/InstagramPostsDrawer';
 import { Select } from '../components/ui/Dropdown';
 
-interface ReviewsViewProps {
-  onOpenProof: (review: ReviewItem) => void;
-}
-
 function StarRating({ rating, max = 5 }: { rating: number | string | null | undefined; max?: number }) {
   if (rating === null || rating === undefined) return null;
   const num = Number(rating);
@@ -45,7 +41,7 @@ function StarRating({ rating, max = 5 }: { rating: number | string | null | unde
   );
 }
 
-export default function ReviewsView({ onOpenProof }: ReviewsViewProps) {
+export default function ReviewsView() {
   const { activeBusiness } = useBusiness();
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -434,10 +430,7 @@ export default function ReviewsView({ onOpenProof }: ReviewsViewProps) {
                   </div>
 
                   {/* Review Text */}
-                  <p
-                    onClick={() => onOpenProof(rev)}
-                    className="text-xs text-[#a3a3a3] leading-relaxed cursor-pointer hover:text-white transition-colors"
-                  >
+                  <p className="text-xs text-[#a3a3a3] leading-relaxed">
                     {rev.content}
                   </p>
 

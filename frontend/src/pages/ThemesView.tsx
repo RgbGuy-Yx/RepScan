@@ -9,16 +9,11 @@ import {
   Minus,
   Star,
   CheckCircle2,
-  ExternalLink,
 } from 'lucide-react';
 import type { ReviewItem } from '../types/dashboard';
 import { useBusiness } from '../context/BusinessContext';
 import { businessApi } from '../api/businessApi';
 import { Select } from '../components/ui/Dropdown';
-
-interface ThemesViewProps {
-  onOpenProof: (review: ReviewItem) => void;
-}
 
 interface LiveTheme {
   name: string;
@@ -60,7 +55,7 @@ function StarRating({ rating, max = 5 }: { rating: number | string | null | unde
   );
 }
 
-export default function ThemesView({ onOpenProof }: ThemesViewProps) {
+export default function ThemesView() {
   const { activeBusiness } = useBusiness();
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [selectedTheme, setSelectedTheme] = useState<string | null>(null);
@@ -881,15 +876,6 @@ export default function ThemesView({ onOpenProof }: ThemesViewProps) {
                                 />
                                 <span className="capitalize">{rev.sentiment}</span>
                               </span>
-
-                              <button
-                                type="button"
-                                onClick={() => onOpenProof(rev)}
-                                className="text-[11px] font-mono text-[#a3a3a3] hover:text-white transition-colors inline-flex items-center gap-1 cursor-pointer"
-                              >
-                                <span>Evidence</span>
-                                <ExternalLink className="w-3 h-3 text-[#4ade80]" />
-                              </button>
                             </div>
                           </div>
 

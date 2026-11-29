@@ -1,12 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
 import gsap from 'gsap';
-import type { ProofItem } from '../../types';
 import { CrowdCanvas } from '../ui/skiper39';
 
 interface LandingHeroProps {
   onLaunchApp: () => void;
-  onOpenProof?: (proof: ProofItem) => void;
 }
 
 export default function LandingHero({ onLaunchApp }: LandingHeroProps) {

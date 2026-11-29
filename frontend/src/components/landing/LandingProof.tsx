@@ -1,41 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { ArrowUpRight, Star } from 'lucide-react';
+import { Star } from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import type { ProofItem } from '../../types';
 
 gsap.registerPlugin(ScrollTrigger);
 
-interface LandingProofProps {
-  onOpenProof?: (proof: ProofItem) => void;
-}
-
-export default function LandingProof({ onOpenProof }: LandingProofProps) {
+export default function LandingProof() {
   const containerRef = useRef<HTMLElement>(null);
-
-  const proof1: ProofItem = {
-    theme: 'Pharmacy Billing Delay & Queue Friction',
-    author: 'Sunita Varma',
-    date: 'Oct 04, 2026',
-    rating: 3,
-    platform: 'Google Reviews',
-    excerpt:
-      'Doctor consultation chaala baavundi, skin allergy cleared quickly. But pharmacy billing bahut slow tha, took 35 minutes.',
-    highlight: 'pharmacy billing bahut slow tha',
-    rawId: 'rev_9f830b_in552',
-  };
-
-  const proof2: ProofItem = {
-    theme: 'Service Charge Transparency on Instagram',
-    author: 'Arjun Mehta',
-    date: 'Oct 08, 2026',
-    rating: 5,
-    platform: 'Instagram',
-    excerpt:
-      'Updated menu clearly mentions service charge upfront now. Food was fantastic as always, great job team!',
-    highlight: 'Updated menu clearly mentions service charge upfront',
-    rawId: 'rev_27f10a_ig902',
-  };
 
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -110,15 +81,6 @@ export default function LandingProof({ onOpenProof }: LandingProofProps) {
                 <p className="text-[11px] text-[#737373]">Director of Clinical Operations</p>
               </div>
             </div>
-
-            <button
-              type="button"
-              onClick={() => onOpenProof?.(proof1)}
-              className="text-xs text-white hover:text-[#4ade80] transition-colors inline-flex items-center gap-1 font-medium cursor-pointer"
-            >
-              <span>Verify Review</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </button>
           </div>
         </div>
 
@@ -151,15 +113,6 @@ export default function LandingProof({ onOpenProof }: LandingProofProps) {
                 <p className="text-[11px] text-[#737373]">Operations Partner • 6 Venues</p>
               </div>
             </div>
-
-            <button
-              type="button"
-              onClick={() => onOpenProof?.(proof2)}
-              className="text-xs text-white hover:text-[#4ade80] transition-colors inline-flex items-center gap-1 font-medium cursor-pointer"
-            >
-              <span>Verify Review</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </button>
           </div>
         </div>
       </div>
