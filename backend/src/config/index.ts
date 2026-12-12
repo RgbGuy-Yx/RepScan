@@ -69,7 +69,11 @@ export const config = {
       ? "https://repscan-ai-service.onrender.com"
       : "http://localhost:8000")
   ).replace(/\/+$/, ""),
-  corsOrigins: process.env.CORS_ORIGINS?.split(",") || ["http://localhost:5173"],
+  corsOrigins: process.env.CORS_ORIGINS
+    ? process.env.CORS_ORIGINS.split(",")
+        .map((origin) => origin.trim().replace(/\/+$/, ""))
+        .filter(Boolean)
+    : ["http://localhost:5173"],
   apifyToken: process.env.APIFY_API_TOKEN || "",
   googleReviewsActorId: process.env.APIFY_GOOGLE_REVIEWS_ACTOR_ID || "",
   apifyInstagramActorId: process.env.APIFY_INSTAGRAM_ACTOR_ID || "apify/instagram-scraper",

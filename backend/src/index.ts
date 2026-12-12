@@ -16,8 +16,14 @@ import { schedulerService } from "./services/schedulerService";
 const app = express();
 
 // ── Middleware ────────────────────────────────────────────────
-app.use(helmet());
-app.use(cors({ origin: config.corsOrigins, credentials: true }));
+const corsOptions: cors.CorsOptions = {
+  origin: config.corsOrigins,
+  credentials: true,
+};
+
+app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
+app.use(cors(corsOptions));
+app.options("*", cors(corsOptions));
 app.use(express.json());
 app.use(morgan("combined", { stream: { write: (msg: string) => logger.info(msg.trim()) } }));
 
