@@ -33,7 +33,8 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 export default function Sidebar() {
-  const { activeBusiness } = useBusiness();
+  const { activeBusiness, activeCrawl } = useBusiness();
+  const isCrawling = Boolean(activeCrawl && activeBusiness?.id && activeCrawl.businessId === activeBusiness.id);
   const location = useLocation();
   const [hasInstagram, setHasInstagram] = React.useState(false);
 
@@ -107,11 +108,16 @@ export default function Sidebar() {
                   <Icon className={`w-3.5 h-3.5 transition-colors ${isActive ? 'text-white' : 'text-[#a3a3a3]'}`} />
                   <span>{item.label}</span>
                 </div>
-                {item.badge && (
+                {item.path === '/dashboard/settings' && isCrawling ? (
+                  <span
+                    title="Review crawl running in background"
+                    className="w-2 h-2 rounded-full bg-[#4ade80] animate-pulse"
+                  />
+                ) : item.badge ? (
                   <span className="badge-action-green text-[9px] px-1.5 py-0.2">
                     {item.badge}
                   </span>
-                )}
+                ) : null}
               </NavLink>
             );
           })}

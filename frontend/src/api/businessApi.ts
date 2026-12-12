@@ -11,6 +11,33 @@ export interface PlatformConnection {
   created_at: string;
 }
 
+export interface IngestionStatusResponse {
+  connection: {
+    id: string;
+    platform: string;
+    source_url: string;
+    is_active: boolean;
+    last_scraped_at: string | null;
+  };
+  is_running: boolean;
+  items_count: {
+    total: number;
+    pending: number;
+    processed: number;
+    failed: number;
+  };
+  latest_scrape: {
+    id: string;
+    status: 'running' | 'succeeded' | 'failed';
+    records_fetched: number;
+    records_inserted: number;
+    records_skipped: number;
+    error_message: string | null;
+    started_at: string;
+    finished_at: string | null;
+  } | null;
+}
+
 export interface ReviewItemData {
   id: string;
   business_id: string;
@@ -184,9 +211,28 @@ export const businessApi = {
     return apiClient.delete<void>(`/v1/businesses/${businessId}/platforms/${platformId}`);
   },
 
-  async triggerScrape(businessId: string, platformId: string): Promise<{ runId: string; status: string }> {
-    return apiClient.post<{ runId: string; status: string }>(
+  async triggerScrape(
+    businessId: string,
+    platformId: string
+  ): Promise<{
+    runId?: string;
+    run_id?: string;
+    records_fetched?: number;
+    records_inserted?: number;
+    records_skipped?: number;
+    status?: string;
+  }> {
+    return apiClient.post(
       `/v1/businesses/${businessId}/platforms/${platformId}/scrape`
+    );
+  },
+
+  async getIngestionStatus(
+    businessId: string,
+    platformId: string
+  ): Promise<IngestionStatusResponse> {
+    return apiClient.get<IngestionStatusResponse>(
+      `/v1/businesses/${businessId}/platforms/${platformId}/ingestion-status`
     );
   },
 

@@ -99,7 +99,7 @@ async function fetchApifyReviews(sourceUrl: string): Promise<ApifyReview[]> {
   return data.filter((item): item is ApifyReview => Boolean(item) && typeof item === "object");
 }
 
-export async function scrapeGoogleReviews(businessId: string, connectionId: string) {
+async function prepareGoogleScrape(businessId: string, connectionId: string) {
   const business = await businessRepo.findById(businessId);
   if (!business) throw new AppError("Business not found", 404);
   const connection = await platformRepo.findById(connectionId);
@@ -120,7 +120,20 @@ export async function scrapeGoogleReviews(businessId: string, connectionId: stri
 
   activeConnectionScrapes.add(connectionId);
 
-  const runId = await scrapeRunRepo.create({ businessId, connectionId, platform: connection.platform });
+  try {
+    const runId = await scrapeRunRepo.create({ businessId, connectionId, platform: connection.platform });
+    return { runId, connection };
+  } catch (err) {
+    activeConnectionScrapes.delete(connectionId);
+    throw err;
+  }
+}
+
+async function executeGoogleScrapeRun(
+  runId: string,
+  businessId: string,
+  connection: Awaited<ReturnType<typeof platformRepo.findById>> & object
+) {
   let fetchedCount = 0;
   let inserted = 0;
   let skipped = 0;
@@ -137,7 +150,7 @@ export async function scrapeGoogleReviews(businessId: string, connectionId: stri
       }
       const id = await feedbackRepo.insertIfNew({
         business_id: businessId,
-        platform_connection_id: connectionId,
+        platform_connection_id: connection.id,
         platform: "google",
         external_id: review.externalId,
         author: review.author,
@@ -152,10 +165,10 @@ export async function scrapeGoogleReviews(businessId: string, connectionId: stri
       else skipped++;
     }
 
-    const pending = await feedbackRepo.findPendingByConnection(connectionId);
+    const pending = await feedbackRepo.findPendingByConnection(connection.id);
     if (pending.length) {
       const BATCH_SIZE = 50;
-      logger.info(`Processing ${pending.length} pending reviews for connection ${connectionId} in batches of ${BATCH_SIZE}...`);
+      logger.info(`Processing ${pending.length} pending reviews for connection ${connection.id} in batches of ${BATCH_SIZE}...`);
       for (let i = 0; i < pending.length; i += BATCH_SIZE) {
         const chunk = pending.slice(i, i + BATCH_SIZE);
         const batchNum = Math.floor(i / BATCH_SIZE) + 1;
@@ -170,15 +183,37 @@ export async function scrapeGoogleReviews(businessId: string, connectionId: stri
     }
 
     await scrapeRunRepo.succeed(runId, { fetched: fetchedCount, inserted, skipped });
-    await platformRepo.markScraped(connectionId);
+    await platformRepo.markScraped(connection.id);
     return { run_id: runId, records_fetched: fetchedCount, records_inserted: inserted, records_skipped: skipped };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown scrape error";
     await scrapeRunRepo.fail(runId, message, { fetched: fetchedCount, inserted, skipped });
     throw error;
   } finally {
-    activeConnectionScrapes.delete(connectionId);
+    activeConnectionScrapes.delete(connection.id);
   }
+}
+
+export async function scrapeGoogleReviews(businessId: string, connectionId: string) {
+  const { runId, connection } = await prepareGoogleScrape(businessId, connectionId);
+  return executeGoogleScrapeRun(runId, businessId, connection);
+}
+
+/**
+ * Starts a Google Reviews crawl in the background and returns the running job metadata immediately
+ * so long-running scrapes are never aborted by HTTP timeouts or frontend navigation.
+ */
+export async function startGoogleReviewsScrape(businessId: string, connectionId: string) {
+  if (!config.apifyToken || !config.googleReviewsActorId) {
+    throw new AppError("APIFY_API_TOKEN and APIFY_GOOGLE_REVIEWS_ACTOR_ID must be configured", 503);
+  }
+  const { runId, connection } = await prepareGoogleScrape(businessId, connectionId);
+
+  void executeGoogleScrapeRun(runId, businessId, connection).catch((err) => {
+    logger.error(`Background scrape run ${runId} failed for connection ${connectionId}:`, err);
+  });
+
+  return { run_id: runId, status: "running" as const };
 }
 
 export async function getScrapeRunsForConnection(businessId: string, connectionId: string, limit?: number) {

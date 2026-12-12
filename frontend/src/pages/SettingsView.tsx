@@ -17,15 +17,28 @@ import { Select } from '../components/ui/Dropdown';
 import InstagramIntegrationSection from '../components/instagram/InstagramIntegrationSection';
 
 export default function SettingsView() {
-  const { activeBusiness, activeWorkspace, createBusiness, refreshBusinesses } = useBusiness();
+  const {
+    activeBusiness,
+    activeWorkspace,
+    createBusiness,
+    refreshBusinesses,
+    activeCrawl,
+    crawlElapsed,
+    lastCrawlMessage,
+    startCrawl,
+    clearCrawlMessage,
+  } = useBusiness();
 
   // Platform connections state
   const [platforms, setPlatforms] = useState<PlatformConnection[]>([]);
   const [isLoadingPlatforms, setIsLoadingPlatforms] = useState(false);
-  const [isScraping, setIsScraping] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [isDeletingPlatform, setIsDeletingPlatform] = useState<string | null>(null);
+
+  const isCurrentBusinessCrawling =
+    Boolean(activeCrawl && activeBusiness?.id && activeCrawl.businessId === activeBusiness.id);
+  const activeCrawlConnectionId = isCurrentBusinessCrawling ? activeCrawl!.connectionId : null;
 
   // Business profile form state
   const [bizName, setBizName] = useState(activeBusiness?.name || '');
@@ -85,19 +98,31 @@ export default function SettingsView() {
     loadPlatforms();
   }, [activeBusiness?.id]);
 
+  // Reload platforms when a background crawl finishes for the active business
+  useEffect(() => {
+    if (lastCrawlMessage && lastCrawlMessage.businessId === activeBusiness?.id) {
+      loadPlatforms();
+    }
+  }, [lastCrawlMessage, activeBusiness?.id]);
+
+  const formatElapsed = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  const getScrapeStageLabel = (seconds: number) => {
+    if (seconds < 8) return 'Connecting to source...';
+    if (seconds < 25) return 'Fetching customer reviews...';
+    if (seconds < 55) return 'Translating & analyzing sentiment...';
+    return 'Finalizing insights & saving to database...';
+  };
+
   const handleTriggerScrape = async (platformId: string) => {
     if (!activeBusiness?.id) return;
-    setIsScraping(platformId);
     setSyncStatus(null);
-    try {
-      const res = await businessApi.triggerScrape(activeBusiness.id, platformId);
-      setSyncStatus(`Scrape initiated successfully (Run ID: ${res.runId}). Ingesting review telemetry into PostgreSQL.`);
-      await loadPlatforms();
-    } catch (err: any) {
-      setSyncStatus(`Scrape failed: ${err.message || 'Error triggering actor'}`);
-    } finally {
-      setIsScraping(null);
-    }
+    clearCrawlMessage();
+    await startCrawl(activeBusiness.id, platformId);
   };
 
   const handleSaveBusiness = async (e: React.FormEvent) => {
@@ -281,13 +306,47 @@ export default function SettingsView() {
           </form>
         )}
 
-        {/* Sync Status Banner */}
-        {syncStatus && (
-          <div className="p-3.5 rounded-xl bg-[#141414] border border-[#262626] text-xs text-zinc-300 flex items-center gap-2 font-mono">
-            <RefreshCw className="w-3.5 h-3.5 text-[#4ade80] shrink-0" />
-            <span className="text-[11px]">{syncStatus}</span>
+        {/* Minimal Crawl Progress Loader (persists across page switches) */}
+        {isCurrentBusinessCrawling && (
+          <div
+            aria-live="polite"
+            className="p-4 rounded-xl bg-[#141414] border border-[#262626] space-y-2.5"
+          >
+            <div className="flex items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-2 h-2 rounded-full bg-[#4ade80] animate-pulse shrink-0" />
+                <span className="text-white font-medium truncate">
+                  {getScrapeStageLabel(crawlElapsed)}
+                </span>
+              </div>
+              <span className="text-[11px] text-[#737373] font-mono tabular-nums shrink-0">
+                {formatElapsed(crawlElapsed)}
+              </span>
+            </div>
+
+            <div className="w-full h-1 bg-[#262626] rounded-full overflow-hidden">
+              <div className="crawl-progress-bar" />
+            </div>
+
+            <p className="text-[11px] text-[#737373] font-mono">
+              Running in background — you can safely switch pages while we finish.
+            </p>
           </div>
         )}
+
+        {/* Sync Status Banner */}
+        {!isCurrentBusinessCrawling &&
+          (syncStatus ||
+            (lastCrawlMessage && lastCrawlMessage.businessId === activeBusiness?.id
+              ? lastCrawlMessage.text
+              : null)) && (
+            <div className="p-3.5 rounded-xl bg-[#141414] border border-[#262626] text-xs text-zinc-300 flex items-center gap-2 font-mono">
+              <RefreshCw className="w-3.5 h-3.5 text-[#4ade80] shrink-0" />
+              <span className="text-[11px]">
+                {syncStatus || lastCrawlMessage?.text}
+              </span>
+            </div>
+          )}
 
         {/* Platform Cards List */}
         {isLoadingPlatforms ? (
@@ -347,11 +406,15 @@ export default function SettingsView() {
                   <button
                     type="button"
                     onClick={() => handleTriggerScrape(conn.id)}
-                    disabled={isScraping === conn.id}
+                    disabled={activeCrawlConnectionId !== null}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#1f1f1f] hover:bg-[#262626] text-white border border-[#262626] transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.98]"
                   >
-                    <RefreshCw className={`w-3 h-3 text-[#4ade80] ${isScraping === conn.id ? 'animate-spin' : ''}`} />
-                    <span>{isScraping === conn.id ? 'Crawling...' : 'Trigger Crawl'}</span>
+                    {activeCrawlConnectionId === conn.id ? (
+                      <Loader2 className="w-3 h-3 text-[#4ade80] animate-spin" />
+                    ) : (
+                      <RefreshCw className="w-3 h-3 text-[#4ade80]" />
+                    )}
+                    <span>{activeCrawlConnectionId === conn.id ? 'Crawling...' : 'Trigger Crawl'}</span>
                   </button>
 
                   {confirmDeleteId === conn.id ? (

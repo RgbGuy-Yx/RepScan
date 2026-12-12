@@ -10,6 +10,19 @@ import {
 } from '../api/workspaceApi';
 import { businessApi } from '../api/businessApi';
 
+export interface ActiveCrawl {
+  businessId: string;
+  connectionId: string;
+  runId?: string;
+  startedAt: number;
+}
+
+export interface CrawlStatusMessage {
+  businessId: string;
+  type: 'success' | 'error';
+  text: string;
+}
+
 export interface BusinessContextType {
   // Auth state
   isAuthenticated: boolean;
@@ -35,6 +48,13 @@ export interface BusinessContextType {
   setActiveBusiness: (business: Business) => void;
   createBusiness: (payload: CreateBusinessPayload) => Promise<Business>;
   refreshBusinesses: () => Promise<void>;
+
+  // Background Crawl State
+  activeCrawl: ActiveCrawl | null;
+  crawlElapsed: number;
+  lastCrawlMessage: CrawlStatusMessage | null;
+  startCrawl: (businessId: string, connectionId: string) => Promise<void>;
+  clearCrawlMessage: () => void;
 
   // Loading & Onboarding
   isLoading: boolean;
@@ -80,6 +100,9 @@ function useBusinessDataLogic(
   const [activeBusiness, setActiveBusinessState] = useState<Business | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
+  const [activeCrawl, setActiveCrawl] = useState<ActiveCrawl | null>(null);
+  const [crawlElapsed, setCrawlElapsed] = useState(0);
+  const [lastCrawlMessage, setLastCrawlMessage] = useState<CrawlStatusMessage | null>(null);
 
   // Set token & user info providers on apiClient
   useEffect(() => {
@@ -249,6 +272,165 @@ function useBusinessDataLogic(
     }
   }, []);
 
+  const clearCrawlMessage = useCallback(() => {
+    setLastCrawlMessage(null);
+  }, []);
+
+  // Start a background crawl for a platform connection
+  const startCrawl = useCallback(async (businessId: string, connectionId: string) => {
+    setLastCrawlMessage(null);
+    try {
+      const res = await businessApi.triggerScrape(businessId, connectionId);
+      if (res.records_fetched !== undefined) {
+        const inserted = res.records_inserted ?? 0;
+        const fetched = res.records_fetched ?? 0;
+        setLastCrawlMessage({
+          businessId,
+          type: 'success',
+          text: `Crawl complete — ${inserted} new review${inserted === 1 ? '' : 's'} saved (${fetched} fetched).`,
+        });
+        await refreshBusinesses();
+        return;
+      }
+
+      setActiveCrawl({
+        businessId,
+        connectionId,
+        runId: res.run_id || res.runId,
+        startedAt: Date.now(),
+      });
+    } catch (err: any) {
+      const message = err?.message || 'Error triggering crawler';
+      if (message.toLowerCase().includes('already in progress')) {
+        try {
+          const status = await businessApi.getIngestionStatus(businessId, connectionId);
+          if (status.is_running) {
+            const startedAt = status.latest_scrape?.started_at
+              ? new Date(status.latest_scrape.started_at).getTime()
+              : Date.now();
+            setActiveCrawl({
+              businessId,
+              connectionId,
+              runId: status.latest_scrape?.id,
+              startedAt,
+            });
+            return;
+          }
+        } catch {
+          // Fall through to error message
+        }
+      }
+      setLastCrawlMessage({
+        businessId,
+        type: 'error',
+        text: `Crawl failed: ${message}`,
+      });
+    }
+  }, [refreshBusinesses]);
+
+  // Resume tracking any active crawl on business switch or page reload
+  useEffect(() => {
+    if (!signedIn || !activeBusiness?.id) return;
+    let cancelled = false;
+    const bizId = activeBusiness.id;
+
+    businessApi
+      .listPlatforms(bizId)
+      .then(async (conns) => {
+        for (const conn of conns) {
+          if (cancelled) return;
+          if (conn.platform === 'google' || conn.platform === 'google_maps') {
+            try {
+              const status = await businessApi.getIngestionStatus(bizId, conn.id);
+              if (!cancelled && status.is_running) {
+                const startedAt = status.latest_scrape?.started_at
+                  ? new Date(status.latest_scrape.started_at).getTime()
+                  : Date.now();
+                setActiveCrawl({
+                  businessId: bizId,
+                  connectionId: conn.id,
+                  runId: status.latest_scrape?.id,
+                  startedAt,
+                });
+                return;
+              }
+            } catch {
+              // Ignore per-connection status check failure
+            }
+          }
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [signedIn, activeBusiness?.id]);
+
+  // Elapsed seconds ticker while crawl is active
+  useEffect(() => {
+    if (!activeCrawl) {
+      setCrawlElapsed(0);
+      return;
+    }
+    const updateElapsed = () => {
+      setCrawlElapsed(Math.max(0, Math.floor((Date.now() - activeCrawl.startedAt) / 1000)));
+    };
+    updateElapsed();
+    const timer = window.setInterval(updateElapsed, 1000);
+    return () => window.clearInterval(timer);
+  }, [activeCrawl]);
+
+  // Global background polling while crawl is active (persists across route changes)
+  useEffect(() => {
+    if (!activeCrawl) return;
+    let cancelled = false;
+
+    const pollStatus = async () => {
+      try {
+        const status = await businessApi.getIngestionStatus(
+          activeCrawl.businessId,
+          activeCrawl.connectionId
+        );
+        if (cancelled) return;
+
+        if (!status.is_running) {
+          const latest = status.latest_scrape;
+          const isSameRun =
+            !activeCrawl.runId || !latest || latest.id === activeCrawl.runId;
+
+          if (!isSameRun) return;
+
+          setActiveCrawl(null);
+          if (latest?.status === 'failed') {
+            setLastCrawlMessage({
+              businessId: activeCrawl.businessId,
+              type: 'error',
+              text: `Crawl failed: ${latest.error_message || 'Crawler encountered an error'}`,
+            });
+          } else {
+            const inserted = latest?.records_inserted ?? 0;
+            const fetched = latest?.records_fetched ?? 0;
+            setLastCrawlMessage({
+              businessId: activeCrawl.businessId,
+              type: 'success',
+              text: `Crawl complete — ${inserted} new review${inserted === 1 ? '' : 's'} saved (${fetched} fetched).`,
+            });
+            await refreshBusinesses();
+          }
+        }
+      } catch {
+        // Keep polling transiently if a single check fails
+      }
+    };
+
+    const interval = window.setInterval(pollStatus, 3000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [activeCrawl, refreshBusinesses]);
+
   const activeRole: WorkspaceRole = activeWorkspace?.role || 'owner';
 
   return {
@@ -265,6 +447,11 @@ function useBusinessDataLogic(
     setActiveBusiness,
     createBusiness,
     refreshBusinesses,
+    activeCrawl,
+    crawlElapsed,
+    lastCrawlMessage,
+    startCrawl,
+    clearCrawlMessage,
     isLoading,
     needsOnboarding,
     setNeedsOnboarding,

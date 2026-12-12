@@ -404,3 +404,21 @@ textarea:focus-visible {
   animation: skeleton-sweep 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   pointer-events: none;
 }
+
+/* Minimal Indeterminate Crawl Progress */
+@keyframes crawl-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+.crawl-progress-bar {
+  width: 30%;
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, transparent, #4ade80, #22c55e, transparent);
+  animation: crawl-slide 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
