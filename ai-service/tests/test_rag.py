@@ -242,7 +242,7 @@ async def test_chat_endpoint_success():
 
     with (
         patch("app.services.rag.retriever.hybrid_retriever.retrieve_semantic_docs") as mock_retrieve,
-        patch("app.services.rag.graph.ChatMistralAI") as mock_chat_mistral,
+        patch("app.services.rag.graph.ChatGroq") as mock_chat_groq,
     ):
         mock_retrieve.return_value = [
             {
@@ -258,7 +258,7 @@ async def test_chat_endpoint_success():
 
         mock_instance = MagicMock()
         mock_instance.with_structured_output.return_value = RunnableLambda(lambda _: mock_llm_output)
-        mock_chat_mistral.return_value = mock_instance
+        mock_chat_groq.return_value = mock_instance
 
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
@@ -273,7 +273,7 @@ async def test_chat_endpoint_success():
                 },
             }
 
-            with patch("app.config.settings.settings.MISTRAL_API_KEY", "mock-mistral-key"):
+            with patch("app.config.settings.settings.GROQ_API_KEY", "mock-groq-key"):
                 response = await client.post("/api/v1/chat", json=payload)
 
             assert response.status_code == 200
@@ -302,7 +302,7 @@ async def test_langgraph_multi_turn_conversation_state():
 
     with (
         patch("app.services.rag.retriever.hybrid_retriever.retrieve_semantic_docs") as mock_retrieve,
-        patch("app.services.rag.graph.ChatMistralAI") as mock_chat_mistral,
+        patch("app.services.rag.graph.ChatGroq") as mock_chat_groq,
     ):
         mock_retrieve.return_value = [
             {
@@ -318,7 +318,7 @@ async def test_langgraph_multi_turn_conversation_state():
 
         mock_instance = MagicMock()
         mock_instance.with_structured_output.return_value = RunnableLambda(lambda _: mock_llm_output)
-        mock_chat_mistral.return_value = mock_instance
+        mock_chat_groq.return_value = mock_instance
 
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
@@ -332,7 +332,7 @@ async def test_langgraph_multi_turn_conversation_state():
                 "thread_id": "session-xyz-123",
             }
 
-            with patch("app.config.settings.settings.MISTRAL_API_KEY", "mock-mistral-key"):
+            with patch("app.config.settings.settings.GROQ_API_KEY", "mock-groq-key"):
                 response = await client.post("/api/v1/chat", json=payload)
 
             assert response.status_code == 200

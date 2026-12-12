@@ -90,7 +90,7 @@ def generate_cache_key(
     - relevant_filters
     - extra (optional query or task specific parameters)
     """
-    resolved_model = model or getattr(settings, "MISTRAL_MODEL", "open-mistral-nemo")
+    resolved_model = model or getattr(settings, "GROQ_MODEL", "openai/gpt-oss-120b")
 
     canonical_payload = {
         "business_id": str(business_id).strip(),

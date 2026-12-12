@@ -4,7 +4,7 @@ from typing import Any, Literal
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.prompts import ChatPromptTemplate
-from langchain_mistralai import ChatMistralAI
+from langchain_groq import ChatGroq
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 class LLMRagOutput(BaseModel):
-    """Pydantic schema for structured output from Mistral."""
+    """Pydantic schema for structured output from Groq."""
     answer: str = Field(description="Comprehensive, objective, strictly grounded answer to the user query based ONLY on the provided context")
     claimed_confidence: Literal["High", "Medium", "Low"] = Field(description="Initial confidence level based on data completeness")
     limitation_note: str | None = Field(default=None, description="Notes on data gaps, filter constraints, or low review volume if applicable")
@@ -111,7 +111,7 @@ async def retrieve_context_node(state: RagChatState) -> dict[str, Any]:
 
 # ── Node 3: Generate Grounded Answer ──────────────────────────────
 async def generate_grounded_answer_node(state: RagChatState) -> dict[str, Any]:
-    """Calls Mistral LLM with strict grounding constraints and structured formatting."""
+    """Calls Groq LLM with strict grounding constraints and structured formatting."""
     query = state.get("query", "").strip()
     filters = state.get("filters")
     structured = state.get("structured_context") or {}
@@ -133,15 +133,15 @@ async def generate_grounded_answer_node(state: RagChatState) -> dict[str, Any]:
             "limitation_note": "No customer reviews currently synced for this business.",
         }
 
-    if not settings.MISTRAL_API_KEY:
+    if not settings.GROQ_API_KEY:
         raise AIServiceException("AI chat service is currently undergoing maintenance. Please try again shortly.", status_code=503)
 
     context_text = _format_context_for_prompt(structured, retrieved_docs, filters)
 
-    llm = ChatMistralAI(
-        model=settings.MISTRAL_MODEL,
+    llm = ChatGroq(
+        model=settings.GROQ_MODEL,
         temperature=0.1,
-        mistral_api_key=settings.MISTRAL_API_KEY,
+        api_key=settings.GROQ_API_KEY,
         timeout=90,
         max_retries=3,
     )
@@ -202,7 +202,7 @@ async def generate_grounded_answer_node(state: RagChatState) -> dict[str, Any]:
             "limitation_note": output.limitation_note,
         }
     except Exception as err:
-        logger.error("Mistral generation error: %s", err, exc_info=True)
+        logger.error("Groq generation error: %s", err, exc_info=True)
         raise AIServiceException(
             "The AI service is currently undergoing maintenance. Please try again shortly.",
             status_code=503,

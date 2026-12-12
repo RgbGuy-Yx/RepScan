@@ -89,6 +89,7 @@ function sanitizeErrorMessage(error: any): string {
     lower.includes('network') ||
     lower.includes('econnrefused') ||
     lower.includes('orchestration') ||
+    lower.includes('groq') ||
     lower.includes('mistral') ||
     lower.includes('unavailable') ||
     lower.includes('{') ||

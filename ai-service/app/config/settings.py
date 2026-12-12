@@ -34,11 +34,11 @@ class Settings(BaseSettings):
     CHROMA_PATH: str = "./chroma_db"
 
     # ── AI Keys ──────────────────────────────────────────────────
-    MISTRAL_API_KEY: str = ""
+    GROQ_API_KEY: str = ""
     VOYAGE_API_KEY: str = ""
     SARVAM_API_KEY: str = ""
     APIFY_API_TOKEN: str = ""
-    MISTRAL_MODEL: str = "open-mistral-nemo"
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
     VOYAGE_MODEL: str = "voyage-3.5-lite"
     SARVAM_BASE_URL: str = "https://api.sarvam.ai"
     SARVAM_TRANSLATION_MODEL: str = "mayura:v1"

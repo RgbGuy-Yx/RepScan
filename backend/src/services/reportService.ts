@@ -193,7 +193,7 @@ export async function generateReport(
 
   const trends = computeTrends(currentReviews, currentStart, currentEnd);
 
-  // AI Brief Generation via Mistral
+  // AI Brief Generation via Groq
   let aiBrief;
   if (currentReviews.length > 0) {
     const dataVersion = [
@@ -261,7 +261,7 @@ export async function generateReport(
   const reviewsDelta = currentMetrics.totalReviews - previousMetrics.totalReviews;
   const ratingDelta =
     currentMetrics.ratingStats.averageRating !== null &&
-    previousMetrics.ratingStats.averageRating !== null
+      previousMetrics.ratingStats.averageRating !== null
       ? Math.round((currentMetrics.ratingStats.averageRating - previousMetrics.ratingStats.averageRating) * 100) / 100
       : null;
 

@@ -2,7 +2,7 @@ import logging
 from typing import Any, Optional
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnableLambda
-from langchain_mistralai import ChatMistralAI
+from langchain_groq import ChatGroq
 from pydantic import BaseModel, Field
 
 from app.config.exceptions import AIServiceException
@@ -111,13 +111,13 @@ def _format_prompt_context(payload: ReportAIBriefRequest) -> dict:
 
 
 def build_report_ai_chain():
-    if not settings.MISTRAL_API_KEY:
-        raise AIServiceException("MISTRAL_API_KEY is not configured", status_code=503)
+    if not settings.GROQ_API_KEY:
+        raise AIServiceException("GROQ_API_KEY is not configured", status_code=503)
 
-    llm = ChatMistralAI(
-        model=settings.MISTRAL_MODEL,
+    llm = ChatGroq(
+        model=settings.GROQ_MODEL,
         temperature=0,
-        mistral_api_key=settings.MISTRAL_API_KEY,
+        api_key=settings.GROQ_API_KEY,
         timeout=90,
         max_retries=3,
     )
@@ -152,7 +152,7 @@ def build_report_ai_chain():
 async def generate_report_ai_brief(payload: ReportAIBriefRequest) -> ReportAIBriefOutput:
     """
     Synthesize executive explanations, key changes, strengths, areas to improve,
-    and actionable recommendations using Mistral, guarded by the centralized AI cache.
+    and actionable recommendations using Groq, guarded by the centralized AI cache.
     """
     biz_id = payload.business_id or payload.business_name.lower().replace(" ", "-")
     data_ver = payload.data_version or compute_data_fingerprint({
@@ -171,7 +171,7 @@ async def generate_report_ai_brief(payload: ReportAIBriefRequest) -> ReportAIBri
         date_range={"start": payload.period_start, "end": payload.period_end},
         data_version=data_ver,
         prompt_version=payload.prompt_version or PROMPT_VERSION_REPORT,
-        model=settings.MISTRAL_MODEL,
+        model=settings.GROQ_MODEL,
         language=payload.language,
         relevant_filters={"report_type": payload.report_type},
     )
@@ -182,7 +182,7 @@ async def generate_report_ai_brief(payload: ReportAIBriefRequest) -> ReportAIBri
             result: ReportAIBriefOutput = await chain.ainvoke(payload)
 
             if not result.summary or not result.summary.strip():
-                raise AIServiceException("Mistral brief generation returned empty summary", status_code=502)
+                raise AIServiceException("Groq brief generation returned empty summary", status_code=502)
 
             return result
         except AIServiceException:

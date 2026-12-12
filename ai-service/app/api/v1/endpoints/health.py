@@ -19,7 +19,7 @@ async def health_check() -> dict[str, str | bool]:
     Verifies ChromaDB initialization and reports AI key configuration status.
     """
     chroma_ok = False
-    mistral_configured = bool(settings.MISTRAL_API_KEY)
+    groq_configured = bool(settings.GROQ_API_KEY)
     voyage_configured = bool(settings.VOYAGE_API_KEY)
 
     try:
@@ -30,6 +30,6 @@ async def health_check() -> dict[str, str | bool]:
     return {
         "status": "healthy" if chroma_ok else "degraded",
         "chromadb": chroma_ok,
-        "mistral_configured": mistral_configured,
+        "groq_configured": groq_configured,
         "voyage_configured": voyage_configured,
     }

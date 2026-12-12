@@ -5,8 +5,8 @@ from httpx import ASGITransport, AsyncClient
 from app.main import create_app
 from app.config.settings import settings
 from app.api.v1.endpoints.feedback import (
+    FeedbackAnalysis,
     FeedbackInput,
-    MistralFeedbackAnalysis,
     ProcessFeedbackRequest,
     _process_single_item,
 )
@@ -203,7 +203,7 @@ async def test_process_feedback_pipeline_end_to_end():
 
     app = create_app()
 
-    mock_mistral_analysis = MistralFeedbackAnalysis(
+    mock_groq_analysis = FeedbackAnalysis(
         sentiment_label="positive",
         sentiment_score=0.9,
         themes=["Food Quality", "Service"],
@@ -212,7 +212,7 @@ async def test_process_feedback_pipeline_end_to_end():
 
     with (
         patch("app.services.sarvam.sarvam_service.process_review") as mock_sarvam_proc,
-        patch("app.api.v1.endpoints.feedback.ChatMistralAI") as mock_mistral_cls,
+        patch("app.api.v1.endpoints.feedback.ChatGroq") as mock_groq_cls,
         patch("app.api.v1.endpoints.feedback.VoyageAIEmbeddings") as mock_voyage_cls,
         patch("app.services.chroma.chroma_service.add_documents") as mock_chroma_add,
     ):
@@ -226,9 +226,9 @@ async def test_process_feedback_pipeline_end_to_end():
             sarvam_metadata={"lid": {"language_code": "hi-IN"}},
         )
 
-        mock_mistral_instance = MagicMock()
-        mock_mistral_instance.with_structured_output.return_value = RunnableLambda(lambda _: mock_mistral_analysis)
-        mock_mistral_cls.return_value = mock_mistral_instance
+        mock_groq_instance = MagicMock()
+        mock_groq_instance.with_structured_output.return_value = RunnableLambda(lambda _: mock_groq_analysis)
+        mock_groq_cls.return_value = mock_groq_instance
 
         mock_voyage_instance = MagicMock()
         mock_voyage_instance.embed_query.return_value = [0.1, 0.2, 0.3]
@@ -251,7 +251,7 @@ async def test_process_feedback_pipeline_end_to_end():
             }
 
             with (
-                patch("app.config.settings.settings.MISTRAL_API_KEY", "mock-key"),
+                patch("app.config.settings.settings.GROQ_API_KEY", "mock-key"),
                 patch("app.config.settings.settings.VOYAGE_API_KEY", "mock-key"),
                 patch("app.config.settings.settings.SARVAM_API_KEY", "mock-key"),
             ):
@@ -270,7 +270,7 @@ async def test_process_feedback_pipeline_end_to_end():
             assert item["sentiment_label"] == "positive"
             assert item["sentiment_score"] == 0.9
             assert item["themes"] == ["Food Quality", "Service"]
-            assert item["model"] == f"sarvam+{settings.MISTRAL_MODEL}"
+            assert item["model"] == f"sarvam+{settings.GROQ_MODEL}"
 
             # Verify ChromaDB add_documents was called with correct metadata
             mock_chroma_add.assert_called_once()

@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnableLambda
-from langchain_mistralai import ChatMistralAI
+from langchain_groq import ChatGroq
 from pydantic import BaseModel, Field
 
 from app.config.exceptions import AIServiceException
@@ -102,13 +102,13 @@ def _format_brief_input(payload: GenerateBriefSummaryRequest) -> dict:
 
 def _build_brief_runnable():
     """Builds a declarative LCEL Runnable pipeline using RunnableLambda."""
-    if not settings.MISTRAL_API_KEY:
-        raise AIServiceException("MISTRAL_API_KEY must be configured", status_code=503)
+    if not settings.GROQ_API_KEY:
+        raise AIServiceException("GROQ_API_KEY must be configured", status_code=503)
 
-    llm = ChatMistralAI(
-        model=settings.MISTRAL_MODEL,
+    llm = ChatGroq(
+        model=settings.GROQ_MODEL,
         temperature=0,
-        mistral_api_key=settings.MISTRAL_API_KEY,
+        api_key=settings.GROQ_API_KEY,
         timeout=90,
         max_retries=3,
     )
@@ -158,7 +158,7 @@ async def summarize_weekly_brief(payload: GenerateBriefSummaryRequest) -> Genera
         date_range={"start": payload.period_start, "end": payload.period_end},
         data_version=data_ver,
         prompt_version=payload.prompt_version or PROMPT_VERSION_BRIEF,
-        model=settings.MISTRAL_MODEL,
+        model=settings.GROQ_MODEL,
         language=payload.language,
     )
 
@@ -168,18 +168,18 @@ async def summarize_weekly_brief(payload: GenerateBriefSummaryRequest) -> Genera
             result: BriefSummaryOutput = await pipeline.ainvoke(payload)
 
             if not result.summary_text or not result.summary_text.strip():
-                raise AIServiceException("Mistral response missing valid 'summary_text'", status_code=502)
+                raise AIServiceException("Groq response missing valid 'summary_text'", status_code=502)
 
             return GenerateBriefSummaryResponse(
                 summary_text=result.summary_text.strip(),
                 top_complaints=result.top_complaints,
                 top_praises=result.top_praises,
-                model=settings.MISTRAL_MODEL,
+                model=settings.GROQ_MODEL,
             )
         except AIServiceException:
             raise
         except Exception as error:
-            raise AIServiceException(f"Mistral brief generation failed: {str(error)}", status_code=502) from error
+            raise AIServiceException(f"Groq brief generation failed: {str(error)}", status_code=502) from error
 
     def _validate(res: GenerateBriefSummaryResponse) -> bool:
         return bool(res and res.summary_text and res.summary_text.strip())

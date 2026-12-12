@@ -27,7 +27,7 @@ class RenderReportPdfRequest(BaseModel):
 async def generate_ai_brief_endpoint(payload: ReportAIBriefRequest) -> ReportAIBriefOutput:
     """
     Synthesize executive explanations, key changes, strengths, areas to improve,
-    and actionable recommendations using Mistral strictly grounded on calculated metrics, guarded by AI cache.
+    and actionable recommendations using Groq strictly grounded on calculated metrics, guarded by AI cache.
     """
     return await generate_report_ai_brief(payload)
 

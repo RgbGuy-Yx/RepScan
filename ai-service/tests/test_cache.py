@@ -40,7 +40,7 @@ def test_deterministic_cache_key_generation():
         date_range={"start": "2026-09-01", "end": "2026-09-08"},
         data_version="ver-abc",
         prompt_version="1.0.0",
-        model="open-mistral-nemo",
+        model="llama-3.3-70b-versatile",
         language="en",
         relevant_filters={"sentiment": "negative", "platform": "google"},
     )
@@ -52,7 +52,7 @@ def test_deterministic_cache_key_generation():
         date_range={"end": "2026-09-08", "start": "2026-09-01"},
         data_version="ver-abc",
         prompt_version="1.0.0",
-        model="open-mistral-nemo",
+        model="llama-3.3-70b-versatile",
         language="en",
         relevant_filters={"platform": "google", "sentiment": "negative"},
     )
@@ -68,7 +68,7 @@ def test_cache_key_sensitivity_to_inputs():
         "date_range": {"start": "2026-09-01", "end": "2026-09-08"},
         "data_version": "v1",
         "prompt_version": "1.0.0",
-        "model": "open-mistral-nemo",
+        "model": "llama-3.3-70b-versatile",
         "language": "en",
         "relevant_filters": {"platform": "google"},
     }
@@ -90,7 +90,7 @@ def test_cache_key_sensitivity_to_inputs():
     assert generate_cache_key(**{**base_kwargs, "prompt_version": "2.0.0"}) != base_key
 
     # Different model
-    assert generate_cache_key(**{**base_kwargs, "model": "mistral-large-latest"}) != base_key
+    assert generate_cache_key(**{**base_kwargs, "model": "llama-3.1-8b-instant"}) != base_key
 
     # Different language
     assert generate_cache_key(**{**base_kwargs, "language": "es"}) != base_key
@@ -281,13 +281,13 @@ async def test_report_ai_brief_caching():
         mock_chain.ainvoke.return_value = mock_brief_output
         mock_chain_builder.return_value = mock_chain
 
-        # First invocation -> MISS (calls Mistral chain)
+        # First invocation -> MISS (calls Groq chain)
         res1 = await generate_report_ai_brief(sample_request)
         assert res1.cached is False
         assert res1.cache_key is not None
         assert mock_chain.ainvoke.call_count == 1
 
-        # Second invocation -> HIT (skips Mistral chain)
+        # Second invocation -> HIT (skips Groq chain)
         res2 = await generate_report_ai_brief(sample_request)
         assert res2.cached is True
         assert res2.cache_key == res1.cache_key

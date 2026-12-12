@@ -43,7 +43,7 @@ async def chat_rag_query(payload: RagChatRequest) -> RagChatResponse:
         date_range=date_range,
         data_version=data_ver,
         prompt_version=payload.prompt_version or PROMPT_VERSION_RAG,
-        model=settings.MISTRAL_MODEL,
+        model=settings.GROQ_MODEL,
         language=payload.language,
         relevant_filters=filters_dict,
         extra={"query": payload.query.strip().lower()},
