@@ -1,5 +1,26 @@
 import dotenv from "dotenv";
+import { z } from "zod";
+
 dotenv.config();
+
+const postgresUrlSchema = z.string().trim().min(1);
+
+function resolveNeonDatabaseUrls(): {
+  databaseUrl: string;
+  databaseUrlUnpooled: string;
+} {
+  const fallbackUrl = "postgresql://postgres:yuvi@localhost:5432/repscan_db";
+  const parsedPooled = postgresUrlSchema.safeParse(process.env.DATABASE_URL);
+  const databaseUrl = parsedPooled.success ? parsedPooled.data : fallbackUrl;
+
+  const parsedUnpooled = postgresUrlSchema.safeParse(process.env.DATABASE_URL_UNPOOLED);
+  const databaseUrlUnpooled = parsedUnpooled.success ? parsedUnpooled.data : databaseUrl;
+
+  return {
+    databaseUrl,
+    databaseUrlUnpooled,
+  };
+}
 
 function resolveDatabaseSsl(
   databaseUrl: string,
@@ -17,13 +38,11 @@ function resolveDatabaseSsl(
     databaseUrl.includes("127.0.0.1") ||
     databaseUrl.includes("::1");
 
-  const isRemoteOrSupabase =
-    databaseUrl.includes("supabase.co") ||
-    databaseUrl.includes("supabase.com") ||
-    databaseUrl.includes("pooler.supabase.com") ||
+  const isManagedPostgres =
+    databaseUrl.includes("neon.tech") ||
     databaseUrl.includes("sslmode=require");
 
-  if (isRemoteOrSupabase) {
+  if (isManagedPostgres) {
     return { rejectUnauthorized: false };
   }
 
@@ -34,14 +53,14 @@ function resolveDatabaseSsl(
   return false;
 }
 
+const { databaseUrl, databaseUrlUnpooled } = resolveNeonDatabaseUrls();
+
 export const config = {
   nodeEnv: process.env.NODE_ENV || "development",
   port: parseInt(process.env.PORT || "3000", 10),
-  databaseUrl: process.env.DATABASE_URL || "postgresql://postgres:yuvi@localhost:5432/repscan_db",
-  databaseSsl: resolveDatabaseSsl(
-    process.env.DATABASE_URL || "postgresql://postgres:yuvi@localhost:5432/repscan_db",
-    process.env.DATABASE_SSL
-  ),
+  databaseUrl,
+  databaseUrlUnpooled,
+  databaseSsl: resolveDatabaseSsl(databaseUrl, process.env.DATABASE_SSL),
   databasePoolMax: parseInt(process.env.DATABASE_POOL_MAX || "10", 10),
   databaseConnectionTimeoutMs: parseInt(process.env.DATABASE_CONNECTION_TIMEOUT_MS || "10000", 10),
   aiServiceUrl: (

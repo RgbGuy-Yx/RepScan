@@ -1,7 +1,20 @@
 import fs from "fs";
 import path from "path";
-import pool from "./database";
+import pg from "pg";
+import { config } from "../config";
 import { logger } from "../config/logger";
+
+function createMigrationPool(): pg.Pool {
+  const poolConfig: pg.PoolConfig = {
+    connectionString: config.databaseUrlUnpooled,
+    max: 1,
+    connectionTimeoutMillis: config.databaseConnectionTimeoutMs,
+  };
+  if (config.databaseSsl) {
+    poolConfig.ssl = config.databaseSsl;
+  }
+  return new pg.Pool(poolConfig);
+}
 
 function getMigrationsDir(): string {
   const candidates = [
@@ -21,8 +34,8 @@ function getMigrationsDir(): string {
 
 const MIGRATIONS_DIR = getMigrationsDir();
 
-async function ensureMigrationsTable(): Promise<void> {
-  await pool.query(`
+async function ensureMigrationsTable(migrationPool: pg.Pool): Promise<void> {
+  await migrationPool.query(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
       id SERIAL PRIMARY KEY,
       filename VARCHAR(255) NOT NULL UNIQUE,
@@ -31,44 +44,49 @@ async function ensureMigrationsTable(): Promise<void> {
   `);
 }
 
-async function getAppliedMigrations(): Promise<Set<string>> {
-  const result = await pool.query("SELECT filename FROM schema_migrations ORDER BY id");
+async function getAppliedMigrations(migrationPool: pg.Pool): Promise<Set<string>> {
+  const result = await migrationPool.query("SELECT filename FROM schema_migrations ORDER BY id");
   return new Set(result.rows.map((r: { filename: string }) => r.filename));
 }
 
 export async function runMigrations(): Promise<void> {
-  await ensureMigrationsTable();
-  const applied = await getAppliedMigrations();
+  const migrationPool = createMigrationPool();
+  try {
+    await ensureMigrationsTable(migrationPool);
+    const applied = await getAppliedMigrations(migrationPool);
 
-  const files = fs
-    .readdirSync(MIGRATIONS_DIR)
-    .filter((f) => f.endsWith(".sql"))
-    .sort();
+    const files = fs
+      .readdirSync(MIGRATIONS_DIR)
+      .filter((f) => f.endsWith(".sql"))
+      .sort();
 
-  for (const file of files) {
-    if (applied.has(file)) continue;
+    for (const file of files) {
+      if (applied.has(file)) continue;
 
-    const filePath = path.join(MIGRATIONS_DIR, file);
-    const sql = fs.readFileSync(filePath, "utf-8");
+      const filePath = path.join(MIGRATIONS_DIR, file);
+      const sql = fs.readFileSync(filePath, "utf-8");
 
-    logger.info(`Applying migration: ${file}`);
-    const client = await pool.connect();
-    try {
-      await client.query("BEGIN");
-      await client.query(sql);
-      await client.query("INSERT INTO schema_migrations (filename) VALUES ($1)", [file]);
-      await client.query("COMMIT");
-      logger.info(`Migration applied: ${file}`);
-    } catch (err) {
+      logger.info(`Applying migration: ${file}`);
+      const client = await migrationPool.connect();
       try {
-        await client.query("ROLLBACK");
-      } catch (rollbackErr) {
-        logger.error(`Rollback failed for migration: ${file}`, rollbackErr);
+        await client.query("BEGIN");
+        await client.query(sql);
+        await client.query("INSERT INTO schema_migrations (filename) VALUES ($1)", [file]);
+        await client.query("COMMIT");
+        logger.info(`Migration applied: ${file}`);
+      } catch (err) {
+        try {
+          await client.query("ROLLBACK");
+        } catch (rollbackErr) {
+          logger.error(`Rollback failed for migration: ${file}`, rollbackErr);
+        }
+        logger.error(`Migration failed: ${file}`, err);
+        throw err;
+      } finally {
+        client.release();
       }
-      logger.error(`Migration failed: ${file}`, err);
-      throw err;
-    } finally {
-      client.release();
     }
+  } finally {
+    await migrationPool.end();
   }
 }

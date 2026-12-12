@@ -49,3 +49,6 @@ bin/
 # Local Docs & Interview Guide (Private / Uncommitted)
 docs/interview.md
 .agents/
+
+# Neon local branch pointer
+.neon

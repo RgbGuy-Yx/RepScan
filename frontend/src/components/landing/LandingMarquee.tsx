@@ -2,7 +2,7 @@ export default function LandingMarquee() {
   const companies = [
     { name: 'STRIPE', category: 'Fintech Infrastructure' },
     { name: 'VERCEL', category: 'Frontend Cloud' },
-    { name: 'SUPABASE', category: 'Postgres Backend' },
+    { name: 'NEON', category: 'Postgres Backend' },
     { name: 'RETOOL', category: 'Internal Systems' },
     { name: 'RAYCAST', category: 'Productivity' },
     { name: 'LINEAR', category: 'Issue Tracking' },
