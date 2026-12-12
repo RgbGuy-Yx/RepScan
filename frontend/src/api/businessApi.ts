@@ -4,7 +4,7 @@ import type { Business, CreateBusinessPayload } from './workspaceApi';
 export interface PlatformConnection {
   id: string;
   business_id: string;
-  platform: 'google_maps' | 'instagram';
+  platform: 'google' | 'google_maps' | 'instagram';
   status: 'active' | 'paused' | 'error' | 'pending';
   place_id?: string;
   source_url?: string;

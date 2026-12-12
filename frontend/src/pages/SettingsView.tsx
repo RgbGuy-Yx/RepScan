@@ -9,7 +9,6 @@ import {
   Globe,
   MapPin,
   FileText,
-  Shield,
   Trash2,
 } from 'lucide-react';
 import { useBusiness } from '../context/BusinessContext';
@@ -18,7 +17,7 @@ import { Select } from '../components/ui/Dropdown';
 import InstagramIntegrationSection from '../components/instagram/InstagramIntegrationSection';
 
 export default function SettingsView() {
-  const { activeBusiness, refreshBusinesses } = useBusiness();
+  const { activeBusiness, activeWorkspace, createBusiness, refreshBusinesses } = useBusiness();
 
   // Platform connections state
   const [platforms, setPlatforms] = useState<PlatformConnection[]>([]);
@@ -35,6 +34,7 @@ export default function SettingsView() {
   const [description, setDescription] = useState(activeBusiness?.description || '');
   const [isSavingBiz, setIsSavingBiz] = useState(false);
   const [bizSaveSuccess, setBizSaveSuccess] = useState(false);
+  const [bizError, setBizError] = useState<string | null>(null);
 
   // New connection form modal/input
   const [showAddPlatform, setShowAddPlatform] = useState(false);
@@ -102,21 +102,33 @@ export default function SettingsView() {
 
   const handleSaveBusiness = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeBusiness?.id || !bizName.trim()) return;
+    if (!bizName.trim()) return;
     setIsSavingBiz(true);
     setBizSaveSuccess(false);
+    setBizError(null);
     try {
-      await businessApi.updateBusiness(activeBusiness.id, {
-        name: bizName.trim(),
-        location: location.trim() || undefined,
-        website: website.trim() || undefined,
-        description: description.trim() || undefined,
-      });
+      if (activeBusiness?.id) {
+        await businessApi.updateBusiness(activeBusiness.id, {
+          name: bizName.trim(),
+          location: location.trim() || undefined,
+          website: website.trim() || undefined,
+          description: description.trim() || undefined,
+        });
+        await refreshBusinesses();
+      } else {
+        await createBusiness({
+          name: bizName.trim(),
+          location: location.trim() || undefined,
+          website: website.trim() || undefined,
+          description: description.trim() || undefined,
+          workspace_id: activeWorkspace?.id,
+        });
+      }
       setBizSaveSuccess(true);
-      await refreshBusinesses();
       setTimeout(() => setBizSaveSuccess(false), 3000);
-    } catch (err) {
-      console.error('Failed to update business profile:', err);
+    } catch (err: any) {
+      console.error('Failed to save business profile:', err);
+      setBizError(err?.message || 'Failed to save business profile.');
     } finally {
       setIsSavingBiz(false);
     }
@@ -124,7 +136,14 @@ export default function SettingsView() {
 
   const handleConnectPlatform = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeBusiness?.id || !newSourceUrl.trim()) return;
+    if (!activeBusiness?.id) {
+      setConnectError('No active business selected. Create a business in "Business Profile Metadata" below (or via "+ New Business" in the header) first.');
+      return;
+    }
+    if (!newSourceUrl.trim()) {
+      setConnectError('Please enter a listing URL or identifier.');
+      return;
+    }
     setIsConnectingPlatform(true);
     setConnectError(null);
     try {
@@ -194,6 +213,12 @@ export default function SettingsView() {
               <h4 className="font-serif font-light text-sm text-white">Connect Ingestion Channel</h4>
               <span className="text-[10px] font-mono text-[#737373]">POSTGRESQL SYNC</span>
             </div>
+
+            {!activeBusiness?.id && (
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-mono">
+                No business entity exists yet. Create a business in Business Profile Metadata below (or via "+ New Business" in the header) before connecting sources.
+              </div>
+            )}
 
             {connectError && (
               <p className="text-xs text-rose-400 font-mono">{connectError}</p>
@@ -295,7 +320,7 @@ export default function SettingsView() {
                   <span
                     className="w-8 h-8 rounded-full font-mono font-semibold text-xs flex items-center justify-center border shrink-0 bg-[#1f1f1f] text-white border-[#262626]"
                   >
-                    {conn.platform === 'google_maps' ? (
+                    {conn.platform === 'google_maps' || conn.platform === 'google' ? (
                       'G'
                     ) : conn.platform === 'instagram' ? (
                       'IG'
@@ -399,6 +424,9 @@ export default function SettingsView() {
         </div>
 
         <form onSubmit={handleSaveBusiness} className="space-y-4">
+          {bizError && (
+            <p className="text-xs text-rose-400 font-mono">{bizError}</p>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-[#a3a3a3] mb-1.5 font-mono">
@@ -472,38 +500,10 @@ export default function SettingsView() {
               className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-xs font-semibold bg-white hover:bg-zinc-200 text-[#0a0a0a] transition-all cursor-pointer disabled:opacity-50 active:scale-[0.98] shadow-sm"
             >
               {isSavingBiz ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0a0a0a]" /> : null}
-              <span>Save Business Details</span>
+              <span>{activeBusiness?.id ? 'Save Business Details' : 'Create Business'}</span>
             </button>
           </div>
         </form>
-      </div>
-
-      {/* ─────────────────────────────────────────────────────────────
-          SECTION 4: ACCOUNT & DATA SECURITY
-          ───────────────────────────────────────────────────────────── */}
-      <div className="bg-[#171717] rounded-2xl border border-[#262626] p-5 lg:p-6 space-y-4 shadow-sm">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-xs font-semibold text-white flex items-center gap-2">
-              <Shield className="w-3.5 h-3.5 text-[#4ade80]" />
-              Account & Data Security
-            </h3>
-            <p className="text-[11px] text-[#a3a3a3] mt-0.5">
-              Real-time verified credentials and PostgreSQL data encryption.
-            </p>
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl bg-[#141414] border border-[#262626] flex items-center justify-between text-xs">
-          <div>
-            <span className="font-medium text-white block">Live PostgreSQL Ingestion</span>
-            <span className="text-[11px] text-[#737373] font-mono">Feedback telemetry, sentiment vectors, and grounded rag queries stream in real-time</span>
-          </div>
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-[9px] uppercase bg-emerald-950/40 text-emerald-400 border border-emerald-800/40 font-semibold">
-            <Check className="w-3 h-3 text-emerald-400" />
-            <span>ACTIVE</span>
-          </span>
-        </div>
       </div>
     </div>
   );
