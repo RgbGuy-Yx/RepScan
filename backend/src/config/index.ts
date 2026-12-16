@@ -66,7 +66,7 @@ export const config = {
   aiServiceUrl: (
     process.env.AI_SERVICE_URL ||
     (process.env.NODE_ENV === "production"
-      ? "https://repscan-ai-service.onrender.com"
+      ? "https://repscan-ai-service-90dg.onrender.com"
       : "http://localhost:8000")
   ).replace(/\/+$/, ""),
   corsOrigins: process.env.CORS_ORIGINS

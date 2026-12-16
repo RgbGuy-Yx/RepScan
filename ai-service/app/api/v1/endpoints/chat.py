@@ -1,4 +1,5 @@
 import logging
+import time
 from typing import Any
 
 from fastapi import APIRouter
@@ -11,6 +12,7 @@ from app.services.cache import (
     compute_data_fingerprint,
     generate_cache_key,
 )
+from app.services.observability import ai_observability
 from app.services.rag.graph import rag_chat_graph
 from app.services.rag.state import RagChatRequest, RagChatResponse
 
@@ -84,19 +86,40 @@ async def chat_rag_query(payload: RagChatRequest) -> RagChatResponse:
     def _validate_rag(res: RagChatResponse) -> bool:
         return bool(res and res.answer and res.answer.strip())
 
-    if is_cacheable and not payload.force_refresh:
-        cached_res, was_hit = await ai_cache.get_or_compute(
-            key=cache_key,
-            compute_func=_compute_rag,
-            validator=_validate_rag,
-            business_id=payload.business_id,
-            analysis_type="rag_chat",
-            metadata={"query": payload.query},
-            bypass_cache=payload.force_refresh,
-        )
-        return cached_res.model_copy(update={"cached": was_hit, "cache_key": cache_key})
+    started = time.perf_counter()
+    try:
+        if is_cacheable and not payload.force_refresh:
+            cached_res, was_hit = await ai_cache.get_or_compute(
+                key=cache_key,
+                compute_func=_compute_rag,
+                validator=_validate_rag,
+                business_id=payload.business_id,
+                analysis_type="rag_chat",
+                metadata={"query": payload.query},
+                bypass_cache=payload.force_refresh,
+            )
+            ai_observability.record_endpoint_call(
+                "/api/v1/chat",
+                (time.perf_counter() - started) * 1000.0,
+                success=True,
+                cached=was_hit,
+            )
+            return cached_res.model_copy(update={"cached": was_hit, "cache_key": cache_key})
 
-    # Non-cacheable multi-turn or force_refresh
-    fresh_res = await _compute_rag()
-    return fresh_res.model_copy(update={"cached": False, "cache_key": cache_key})
+        # Non-cacheable multi-turn or force_refresh
+        fresh_res = await _compute_rag()
+        ai_observability.record_endpoint_call(
+            "/api/v1/chat",
+            (time.perf_counter() - started) * 1000.0,
+            success=True,
+            cached=False,
+        )
+        return fresh_res.model_copy(update={"cached": False, "cache_key": cache_key})
+    except Exception:
+        ai_observability.record_endpoint_call(
+            "/api/v1/chat",
+            (time.perf_counter() - started) * 1000.0,
+            success=False,
+        )
+        raise
 

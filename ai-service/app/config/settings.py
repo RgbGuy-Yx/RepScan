@@ -27,8 +27,14 @@ class Settings(BaseSettings):
 
     # ── Logging ──────────────────────────────────────────────────
     LOG_LEVEL: str = "INFO"
-    LOG_FORMAT: str = "%(asctime)s | %(levelname)-8s | %(name)s:%(lineno)d | %(message)s"
+    LOG_FORMAT: str = "%(asctime)s | %(levelname)-8s | [req=%(request_id)s] %(name)s:%(lineno)d | %(message)s"
     LOG_FILE: str | None = None
+
+    # ── AI Observability / LangSmith ─────────────────────────────
+    LANGSMITH_TRACING: bool = False
+    LANGSMITH_API_KEY: str = ""
+    LANGSMITH_PROJECT: str = "repscan"
+    LANGSMITH_ENDPOINT: str = "https://api.smith.langchain.com"
 
     # ── ChromaDB ──────────────────────────────────────────────────
     CHROMA_PATH: str = "./chroma_db"

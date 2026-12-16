@@ -11,9 +11,10 @@ from pydantic import BaseModel, Field
 
 from app.config.exceptions import AIServiceException
 from app.config.settings import settings
+from app.services.observability import ai_observability
 from app.services.rag.guardrails import (
     assess_confidence_and_limitations,
-    validate_and_format_sources,
+    validate_sources_with_metrics,
 )
 from app.services.rag.retriever import hybrid_retriever, retriever_runnable
 from app.services.rag.state import RagChatResponse, RagChatState, SourceProof
@@ -106,6 +107,19 @@ async def retrieve_context_node(state: RagChatState) -> dict[str, Any]:
         "structured_context": state.get("structured_context") or {},
         "k": 8,
     })
+    chroma_fallback = getattr(hybrid_retriever, "last_chroma_fallback", False)
+    semantic_count = getattr(hybrid_retriever, "last_semantic_count", len(all_docs))
+    ai_observability.record_rag_retrieval(
+        semantic_docs_count=semantic_count,
+        combined_docs_count=len(all_docs),
+        chroma_fallback=chroma_fallback,
+    )
+    logger.info(
+        "[RAG][retrieve] semantic_docs=%d combined_docs=%d chroma_fallback=%s",
+        semantic_count,
+        len(all_docs),
+        chroma_fallback,
+    )
     return {"retrieved_docs": all_docs}
 
 
@@ -194,7 +208,10 @@ async def generate_grounded_answer_node(state: RagChatState) -> dict[str, Any]:
     chain = prompt_template | structured_llm
 
     try:
-        output: LLMRagOutput = await chain.ainvoke({})
+        output: LLMRagOutput = await chain.ainvoke(
+            {},
+            config={"callbacks": [ai_observability.get_langchain_callback(operation="rag_chat")]},
+        )
         return {
             "draft_answer": output.answer,
             "sources": output.sources,
@@ -237,7 +254,7 @@ async def verify_and_format_proof_node(state: RagChatState) -> dict[str, Any]:
     cleaned_answer = re.sub(r'\n{3,}', '\n\n', cleaned_answer).strip()
 
     # 1. Validate sources (authentic raw_item_ids and exact excerpts)
-    validated_sources: list[SourceProof] = validate_and_format_sources(
+    validated_sources, citation_metrics = validate_sources_with_metrics(
         raw_sources=raw_sources,
         retrieved_docs=retrieved_docs,
     )
@@ -248,6 +265,15 @@ async def verify_and_format_proof_node(state: RagChatState) -> dict[str, Any]:
         total_reviews_in_context=total_in_context,
         filters=filters,
         explicit_limitation=explicit_limitation,
+    )
+
+    ai_observability.record_rag_verification(
+        raw_sources_count=citation_metrics["raw_count"],
+        validated_sources_count=citation_metrics["validated_count"],
+        dropped_sources_count=citation_metrics["dropped_count"],
+        guardrail_fallback_used=citation_metrics["fallback_used"],
+        confidence=final_confidence,
+        zero_review_fast_path=(len(retrieved_docs) == 0 and total_in_context == 0),
     )
 
     final_response = RagChatResponse(

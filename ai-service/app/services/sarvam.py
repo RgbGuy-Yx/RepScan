@@ -1,10 +1,12 @@
 import asyncio
 import logging
+import time
 from typing import Any
 import httpx
 from pydantic import BaseModel, Field
 
 from app.config.settings import settings
+from app.services.observability import ai_observability, is_rate_limit_error
 
 logger = logging.getLogger(__name__)
 
@@ -125,51 +127,80 @@ class SarvamService:
 
         url = f"{self.base_url}/{endpoint.lstrip('/')}"
         headers = self._get_headers()
+        provider = "sarvam_lid" if "text-lid" in endpoint else "sarvam_translate"
+        started = time.perf_counter()
         last_exception: Exception | None = None
+        retries_used = 0
+        saw_rate_limit = False
 
-        async with httpx.AsyncClient(timeout=self.timeout) as client:
-            for attempt in range(1, self.max_retries + 1):
-                try:
-                    logger.debug("Sarvam POST %s (attempt %d/%d)", url, attempt, self.max_retries)
-                    response = await client.post(url, json=payload, headers=headers)
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                for attempt in range(1, self.max_retries + 1):
+                    retries_used = attempt - 1
+                    try:
+                        logger.debug("Sarvam POST %s (attempt %d/%d)", url, attempt, self.max_retries)
+                        response = await client.post(url, json=payload, headers=headers)
 
-                    if response.status_code == 200:
-                        return response.json()
+                        if response.status_code == 200:
+                            latency_ms = (time.perf_counter() - started) * 1000.0
+                            ai_observability.record_provider_call(
+                                provider,
+                                latency_ms,
+                                success=True,
+                                is_rate_limit=saw_rate_limit,
+                                retries=retries_used,
+                            )
+                            return response.json()
 
-                    # Handle 429 rate limit or 5xx server errors with backoff
-                    if response.status_code in [429, 500, 502, 503, 504]:
-                        error_text = response.text
-                        logger.warning(
-                            "Sarvam API temporary error (%d) on attempt %d: %s",
-                            response.status_code,
-                            attempt,
-                            error_text,
-                        )
+                        # Handle 429 rate limit or 5xx server errors with backoff
+                        if response.status_code in [429, 500, 502, 503, 504]:
+                            if response.status_code == 429:
+                                saw_rate_limit = True
+                            error_text = response.text
+                            logger.warning(
+                                "Sarvam API temporary error (%d) on attempt %d: %s",
+                                response.status_code,
+                                attempt,
+                                error_text,
+                            )
+                            if attempt < self.max_retries:
+                                backoff = 0.5 * (2 ** (attempt - 1))
+                                await asyncio.sleep(backoff)
+                                continue
+
+                        response.raise_for_status()
+
+                    except (httpx.TimeoutException, httpx.NetworkError) as err:
+                        last_exception = err
+                        logger.warning("Sarvam API network/timeout error on attempt %d: %s", attempt, err)
+                        if attempt < self.max_retries:
+                            backoff = 0.5 * (2 ** (attempt - 1))
+                            await asyncio.sleep(backoff)
+                            continue
+                    except Exception as err:
+                        last_exception = err
+                        if is_rate_limit_error(err):
+                            saw_rate_limit = True
+                        logger.error("Sarvam API request failed on attempt %d: %s", attempt, err)
                         if attempt < self.max_retries:
                             backoff = 0.5 * (2 ** (attempt - 1))
                             await asyncio.sleep(backoff)
                             continue
 
-                    response.raise_for_status()
-
-                except (httpx.TimeoutException, httpx.NetworkError) as err:
-                    last_exception = err
-                    logger.warning("Sarvam API network/timeout error on attempt %d: %s", attempt, err)
-                    if attempt < self.max_retries:
-                        backoff = 0.5 * (2 ** (attempt - 1))
-                        await asyncio.sleep(backoff)
-                        continue
-                except Exception as err:
-                    last_exception = err
-                    logger.error("Sarvam API request failed on attempt %d: %s", attempt, err)
-                    if attempt < self.max_retries:
-                        backoff = 0.5 * (2 ** (attempt - 1))
-                        await asyncio.sleep(backoff)
-                        continue
-
-        if last_exception:
-            raise last_exception
-        raise RuntimeError(f"Sarvam API request to {endpoint} failed after {self.max_retries} attempts")
+            if last_exception:
+                raise last_exception
+            raise RuntimeError(f"Sarvam API request to {endpoint} failed after {self.max_retries} attempts")
+        except Exception as final_err:
+            latency_ms = (time.perf_counter() - started) * 1000.0
+            ai_observability.record_provider_call(
+                provider,
+                latency_ms,
+                success=False,
+                is_rate_limit=saw_rate_limit or is_rate_limit_error(final_err),
+                retries=retries_used,
+                error=str(final_err),
+            )
+            raise
 
     async def detect_language(self, text: str) -> SarvamLIDResult:
         """Identifies language and script using Sarvam `/text-lid` API."""

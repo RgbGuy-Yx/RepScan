@@ -1,4 +1,5 @@
 import logging
+import time
 from typing import Any
 
 import chromadb
@@ -8,6 +9,7 @@ from langchain_core.documents import Document
 from langchain_voyageai import VoyageAIEmbeddings
 
 from app.config.settings import settings
+from app.services.observability import ai_observability, is_rate_limit_error
 
 logger = logging.getLogger(__name__)
 
@@ -58,9 +60,23 @@ class ChromaService:
         """Embed a query text using Voyage embeddings if available."""
         embedder = self.embeddings
         if embedder is not None:
+            started = time.perf_counter()
             try:
-                return embedder.embed_query(text)
+                vector = embedder.embed_query(text)
+                ai_observability.record_provider_call(
+                    "voyage",
+                    (time.perf_counter() - started) * 1000.0,
+                    success=True,
+                )
+                return vector
             except Exception as err:
+                ai_observability.record_provider_call(
+                    "voyage",
+                    (time.perf_counter() - started) * 1000.0,
+                    success=False,
+                    is_rate_limit=is_rate_limit_error(err),
+                    error=str(err),
+                )
                 logger.error("Failed to generate Voyage query embedding: %s", err)
                 return None
         return None
@@ -82,7 +98,22 @@ class ChromaService:
         metadatas: list[dict[str, Any]] | None = None,
         embeddings: list[list[float]] | None = None,
     ) -> None:
-        self.collection.upsert(ids=ids, documents=documents, metadatas=metadatas, embeddings=embeddings)
+        started = time.perf_counter()
+        try:
+            self.collection.upsert(ids=ids, documents=documents, metadatas=metadatas, embeddings=embeddings)
+            ai_observability.record_provider_call(
+                "chroma",
+                (time.perf_counter() - started) * 1000.0,
+                success=True,
+            )
+        except Exception as err:
+            ai_observability.record_provider_call(
+                "chroma",
+                (time.perf_counter() - started) * 1000.0,
+                success=False,
+                error=str(err),
+            )
+            raise
 
     def add_langchain_documents(self, docs: list[Document], ids: list[str]) -> None:
         """Add documents using LangChain vector store."""

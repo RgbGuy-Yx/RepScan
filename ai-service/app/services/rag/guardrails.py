@@ -39,11 +39,16 @@ def extract_exact_excerpt(claimed_excerpt: str, full_content: str, max_chars: in
     return full_content[:max_chars].strip()
 
 
-def validate_and_format_sources(
+def validate_sources_with_metrics(
     raw_sources: list[dict[str, Any]],
     retrieved_docs: list[dict[str, Any]],
-) -> list[SourceProof]:
-    """Validates that all sources cite real retrieved raw_item_ids and have authentic excerpts."""
+) -> tuple[list[SourceProof], dict[str, Any]]:
+    """
+    Validate cited sources against retrieved documents and return observability stats.
+
+    Tracks dropped/unmatched citations (hallucinated IDs or empty excerpts) and whether
+    the guardrail fell back to seeding top retrieved docs.
+    """
     doc_map: dict[str, dict[str, Any]] = {
         str(doc["raw_item_id"]): doc for doc in retrieved_docs if doc.get("raw_item_id")
     }
@@ -53,6 +58,7 @@ def validate_and_format_sources(
 
     validated: list[SourceProof] = []
     seen_ids: set[str] = set()
+    dropped_count = 0
 
     for src in raw_sources:
         candidate_id = str(src.get("raw_item_id") or src.get("id") or src.get("doc_id") or "").strip()
@@ -67,6 +73,7 @@ def validate_and_format_sources(
             doc = index_map[candidate_clean]
 
         if not doc:
+            dropped_count += 1
             continue
 
         real_raw_id = str(doc.get("raw_item_id", ""))
@@ -78,6 +85,7 @@ def validate_and_format_sources(
 
         exact_excerpt = extract_exact_excerpt(claimed_excerpt, content)
         if not exact_excerpt:
+            dropped_count += 1
             continue
 
         validated.append(
@@ -93,8 +101,10 @@ def validate_and_format_sources(
         )
         seen_ids.add(real_raw_id)
 
+    fallback_used = False
     # If no valid sources were formatted by the LLM output but we have retrieved docs, populate with top docs
     if not validated and retrieved_docs:
+        fallback_used = True
         for doc in retrieved_docs[:3]:
             raw_id = str(doc.get("raw_item_id", ""))
             content = doc.get("content", "")
@@ -112,6 +122,30 @@ def validate_and_format_sources(
                 )
                 seen_ids.add(raw_id)
 
+    if dropped_count > 0 or fallback_used:
+        logger.warning(
+            "[RAG][guardrails] raw_citations=%d validated=%d dropped=%d fallback_used=%s",
+            len(raw_sources),
+            len(validated),
+            dropped_count,
+            fallback_used,
+        )
+
+    metrics = {
+        "raw_count": len(raw_sources),
+        "validated_count": len(validated),
+        "dropped_count": dropped_count,
+        "fallback_used": fallback_used,
+    }
+    return validated, metrics
+
+
+def validate_and_format_sources(
+    raw_sources: list[dict[str, Any]],
+    retrieved_docs: list[dict[str, Any]],
+) -> list[SourceProof]:
+    """Validates that all sources cite real retrieved raw_item_ids and have authentic excerpts."""
+    validated, _ = validate_sources_with_metrics(raw_sources, retrieved_docs)
     return validated
 
 

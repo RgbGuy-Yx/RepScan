@@ -1,8 +1,10 @@
 import logging
+import time
 from typing import Any
 
 from app.config.settings import settings
 from app.services.chroma import chroma_service
+from app.services.observability import ai_observability
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +43,8 @@ class HybridRetriever:
 
     def __init__(self, chroma=None) -> None:
         self.chroma = chroma or chroma_service
+        self.last_chroma_fallback: bool = False
+        self.last_semantic_count: int = 0
 
     def retrieve_semantic_docs(
         self,
@@ -51,6 +55,8 @@ class HybridRetriever:
     ) -> list[dict[str, Any]]:
         """Retrieve relevant review documents from ChromaDB with metadata filtering."""
         results: list[dict[str, Any]] = []
+        self.last_chroma_fallback = False
+        started = time.perf_counter()
 
         try:
             where_filter = build_chroma_filter(business_id, filters)
@@ -100,9 +106,16 @@ class HybridRetriever:
                         "similarity_score": round(1.0 - dist, 4) if dist is not None else None,
                     })
 
+            latency_ms = (time.perf_counter() - started) * 1000.0
+            ai_observability.record_provider_call("chroma", latency_ms, success=True)
+
         except Exception as err:
+            self.last_chroma_fallback = True
+            latency_ms = (time.perf_counter() - started) * 1000.0
+            ai_observability.record_provider_call("chroma", latency_ms, success=False, error=str(err))
             logger.warning("ChromaDB retrieval encountered an issue (falling back to structured context): %s", err)
 
+        self.last_semantic_count = len(results)
         return results
 
     def combine_with_structured(

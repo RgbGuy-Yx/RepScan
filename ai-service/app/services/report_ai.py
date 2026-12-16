@@ -1,4 +1,5 @@
 import logging
+import time
 from typing import Any, Optional
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnableLambda
@@ -13,6 +14,7 @@ from app.services.cache import (
     compute_data_fingerprint,
     generate_cache_key,
 )
+from app.services.observability import ai_observability
 
 logger = logging.getLogger(__name__)
 
@@ -179,7 +181,10 @@ async def generate_report_ai_brief(payload: ReportAIBriefRequest) -> ReportAIBri
     async def _compute() -> ReportAIBriefOutput:
         try:
             chain = build_report_ai_chain()
-            result: ReportAIBriefOutput = await chain.ainvoke(payload)
+            result: ReportAIBriefOutput = await chain.ainvoke(
+                payload,
+                config={"callbacks": [ai_observability.get_langchain_callback(operation="report_brief")]},
+            )
 
             if not result.summary or not result.summary.strip():
                 raise AIServiceException("Groq brief generation returned empty summary", status_code=502)
@@ -194,21 +199,36 @@ async def generate_report_ai_brief(payload: ReportAIBriefRequest) -> ReportAIBri
     def _validate(res: ReportAIBriefOutput) -> bool:
         return bool(res and res.summary and res.summary.strip())
 
-    cached_res, was_hit = await ai_cache.get_or_compute(
-        key=key,
-        compute_func=_compute,
-        validator=_validate,
-        business_id=biz_id,
-        analysis_type="report_brief",
-        metadata={
-            "business_name": payload.business_name,
-            "report_type": payload.report_type,
-            "period": f"{payload.period_start} to {payload.period_end}",
-            "total_reviews": payload.total_reviews,
-        },
-        bypass_cache=payload.force_refresh,
-    )
+    started = time.perf_counter()
+    try:
+        cached_res, was_hit = await ai_cache.get_or_compute(
+            key=key,
+            compute_func=_compute,
+            validator=_validate,
+            business_id=biz_id,
+            analysis_type="report_brief",
+            metadata={
+                "business_name": payload.business_name,
+                "report_type": payload.report_type,
+                "period": f"{payload.period_start} to {payload.period_end}",
+                "total_reviews": payload.total_reviews,
+            },
+            bypass_cache=payload.force_refresh,
+        )
+    except Exception:
+        ai_observability.record_endpoint_call(
+            "/api/v1/reports/ai-brief",
+            (time.perf_counter() - started) * 1000.0,
+            success=False,
+        )
+        raise
 
+    ai_observability.record_endpoint_call(
+        "/api/v1/reports/ai-brief",
+        (time.perf_counter() - started) * 1000.0,
+        success=True,
+        cached=was_hit,
+    )
     return cached_res.model_copy(update={"cached": was_hit, "cache_key": key})
 
 

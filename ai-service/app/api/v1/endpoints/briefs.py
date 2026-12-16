@@ -1,3 +1,5 @@
+import time
+
 from fastapi import APIRouter
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnableLambda
@@ -12,6 +14,7 @@ from app.services.cache import (
     compute_data_fingerprint,
     generate_cache_key,
 )
+from app.services.observability import ai_observability
 
 router = APIRouter(prefix="/briefs", tags=["Briefs"])
 
@@ -165,7 +168,10 @@ async def summarize_weekly_brief(payload: GenerateBriefSummaryRequest) -> Genera
     async def _compute() -> GenerateBriefSummaryResponse:
         try:
             pipeline = _build_brief_runnable()
-            result: BriefSummaryOutput = await pipeline.ainvoke(payload)
+            result: BriefSummaryOutput = await pipeline.ainvoke(
+                payload,
+                config={"callbacks": [ai_observability.get_langchain_callback(operation="weekly_brief")]},
+            )
 
             if not result.summary_text or not result.summary_text.strip():
                 raise AIServiceException("Groq response missing valid 'summary_text'", status_code=502)
@@ -184,18 +190,33 @@ async def summarize_weekly_brief(payload: GenerateBriefSummaryRequest) -> Genera
     def _validate(res: GenerateBriefSummaryResponse) -> bool:
         return bool(res and res.summary_text and res.summary_text.strip())
 
-    cached_res, was_hit = await ai_cache.get_or_compute(
-        key=cache_key,
-        compute_func=_compute,
-        validator=_validate,
-        business_id=biz_id,
-        analysis_type="weekly_brief",
-        metadata={
-            "business_name": payload.business_name,
-            "period": f"{payload.period_start} to {payload.period_end}",
-            "total_reviews": payload.total_reviews,
-        },
-        bypass_cache=payload.force_refresh,
-    )
+    started = time.perf_counter()
+    try:
+        cached_res, was_hit = await ai_cache.get_or_compute(
+            key=cache_key,
+            compute_func=_compute,
+            validator=_validate,
+            business_id=biz_id,
+            analysis_type="weekly_brief",
+            metadata={
+                "business_name": payload.business_name,
+                "period": f"{payload.period_start} to {payload.period_end}",
+                "total_reviews": payload.total_reviews,
+            },
+            bypass_cache=payload.force_refresh,
+        )
+    except Exception:
+        ai_observability.record_endpoint_call(
+            "/api/v1/briefs/summarize",
+            (time.perf_counter() - started) * 1000.0,
+            success=False,
+        )
+        raise
 
+    ai_observability.record_endpoint_call(
+        "/api/v1/briefs/summarize",
+        (time.perf_counter() - started) * 1000.0,
+        success=True,
+        cached=was_hit,
+    )
     return cached_res.model_copy(update={"cached": was_hit, "cache_key": cache_key})

@@ -9,6 +9,7 @@ import morgan from "morgan";
 import { config } from "./config";
 import { logger } from "./config/logger";
 import { errorHandler } from "./middleware/errorHandler";
+import { requestIdMiddleware } from "./middleware/requestId";
 import { v1Router } from "./routes/v1";
 import { runMigrations } from "./services/migrations";
 import { schedulerService } from "./services/schedulerService";
@@ -21,6 +22,7 @@ const corsOptions: cors.CorsOptions = {
   credentials: true,
 };
 
+app.use(requestIdMiddleware);
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 app.use(cors(corsOptions));
 app.options("*", cors(corsOptions));

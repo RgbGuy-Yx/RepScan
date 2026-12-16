@@ -1,6 +1,7 @@
 import { config } from "../config";
 import { logger } from "../config/logger";
 import { AppError } from "../middleware/errorHandler";
+import { getRequestId } from "../middleware/requestId";
 import type { PendingRawItem, ProcessedFeedback } from "../repositories/feedbackRepository";
 import type { MeaningfulChange, ThemeMetric } from "../schemas/analyticsSchemas";
 import type { GroundedThemeHighlight } from "../schemas/briefSchemas";
@@ -70,12 +71,22 @@ export interface BriefSummaryResult {
   cache_key?: string;
 }
 
+function buildAIServiceHeaders(extra?: Record<string, string>): Record<string, string> {
+  const headers: Record<string, string> = { ...extra };
+  const reqId = getRequestId();
+  if (reqId && reqId !== "-") {
+    headers["X-Request-Id"] = reqId;
+  }
+  return headers;
+}
+
 export async function checkAIServiceHealth(): Promise<boolean> {
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
 
     const response = await fetch(`${config.aiServiceUrl}/api/v1/health`, {
+      headers: buildAIServiceHeaders(),
       signal: controller.signal,
     });
 
@@ -93,22 +104,25 @@ async function postToAIService<T>(
   timeoutMs: number,
   fallbackError = "The AI service is currently undergoing maintenance. Please try again shortly."
 ): Promise<T> {
+  const startedAt = Date.now();
   let response: globalThis.Response;
   try {
     response = await fetch(`${config.aiServiceUrl}${endpoint}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: buildAIServiceHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (err) {
-    logger.error(`AI service connection error for ${endpoint}:`, err);
+    const durationMs = Date.now() - startedAt;
+    logger.error(`AI service connection error for ${endpoint} (${durationMs}ms):`, err);
     throw new AppError("The AI service is currently undergoing maintenance. Please try again shortly.", 503);
   }
 
+  const durationMs = Date.now() - startedAt;
   if (!response.ok) {
     const errorText = await response.text();
-    logger.warn(`AI service ${endpoint} failed (${response.status}): ${errorText}`);
+    logger.warn(`AI service ${endpoint} failed (${response.status}, ${durationMs}ms): ${errorText}`);
     let cleanMessage = fallbackError;
     try {
       const parsed = JSON.parse(errorText);
@@ -121,6 +135,7 @@ async function postToAIService<T>(
     throw new AppError(cleanMessage, response.status >= 500 ? response.status : 502);
   }
 
+  logger.info(`AI service ${endpoint} completed (${response.status ?? 200}, ${durationMs}ms)`);
   return (await response.json()) as T;
 }
 
@@ -270,12 +285,27 @@ export async function generateReportAIBrief(
 export async function getAICacheStats(): Promise<Record<string, unknown>> {
   try {
     const response = await fetch(`${config.aiServiceUrl}/api/v1/cache/stats`, {
+      headers: buildAIServiceHeaders(),
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) return {};
     return (await response.json()) as Record<string, unknown>;
   } catch (err) {
     logger.warn("Failed to retrieve AI cache stats:", err);
+    return {};
+  }
+}
+
+export async function getAIObservabilityStats(): Promise<Record<string, unknown>> {
+  try {
+    const response = await fetch(`${config.aiServiceUrl}/api/v1/observability`, {
+      headers: buildAIServiceHeaders(),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) return {};
+    return (await response.json()) as Record<string, unknown>;
+  } catch (err) {
+    logger.warn("Failed to retrieve AI observability stats:", err);
     return {};
   }
 }
@@ -288,7 +318,7 @@ export async function invalidateAICache(options: {
   try {
     const response = await fetch(`${config.aiServiceUrl}/api/v1/cache/invalidate`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: buildAIServiceHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({
         key: options.key,
         business_id: options.businessId,
@@ -307,6 +337,7 @@ export async function clearAICache(): Promise<boolean> {
   try {
     const response = await fetch(`${config.aiServiceUrl}/api/v1/cache/clear`, {
       method: "POST",
+      headers: buildAIServiceHeaders(),
       signal: AbortSignal.timeout(10_000),
     });
     return response.ok;
@@ -317,25 +348,28 @@ export async function clearAICache(): Promise<boolean> {
 }
 
 export async function renderReportPdf(reportData: any): Promise<Buffer> {
+  const startedAt = Date.now();
   let response: globalThis.Response;
   try {
     response = await fetch(`${config.aiServiceUrl}/api/v1/reports/render-pdf`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: buildAIServiceHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ report_data: reportData }),
       signal: AbortSignal.timeout(120_000),
     });
   } catch (err) {
-    logger.error("AI service connection failed during report PDF generation:", err);
+    logger.error(`AI service connection failed during report PDF generation (${Date.now() - startedAt}ms):`, err);
     throw new AppError("The AI service is currently undergoing maintenance. Please try again shortly.", 503);
   }
 
+  const durationMs = Date.now() - startedAt;
   if (!response.ok) {
     const errorText = await response.text();
-    logger.error(`AI service reports/render-pdf returned ${response.status}: ${errorText}`);
+    logger.error(`AI service reports/render-pdf returned ${response.status} (${durationMs}ms): ${errorText}`);
     throw new AppError("Failed to render report PDF. Please try again shortly.", response.status >= 500 ? response.status : 502);
   }
 
+  logger.info(`AI service /api/v1/reports/render-pdf completed (${response.status}, ${durationMs}ms)`);
   const arrayBuffer = await response.arrayBuffer();
   return Buffer.from(arrayBuffer);
 }

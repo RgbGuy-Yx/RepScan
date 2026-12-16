@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import time
 from typing import Any, Literal
 
 from fastapi import APIRouter
@@ -11,6 +12,7 @@ from pydantic import BaseModel, Field
 from app.config.exceptions import AIServiceException
 from app.config.settings import settings
 from app.services.chroma import chroma_service
+from app.services.observability import ai_observability, is_rate_limit_error
 from app.services.sarvam import SarvamReviewResult, sarvam_service
 
 logger = logging.getLogger(__name__)
@@ -103,10 +105,13 @@ async def _process_single_item(
 
     # Step 2: Groq Sentiment and Theme Analysis
     try:
-        analysis: FeedbackAnalysis = await llm_chain.ainvoke({
-            "review_content": analysis_content,
-            "original_content": item.content,
-        })
+        analysis: FeedbackAnalysis = await llm_chain.ainvoke(
+            {
+                "review_content": analysis_content,
+                "original_content": item.content,
+            },
+            config={"callbacks": [ai_observability.get_langchain_callback(operation="feedback_analysis")]},
+        )
     except Exception as err:
         logger.error("Groq analysis failed for item %s: %s", item.id, err)
         raise AIServiceException(
@@ -115,11 +120,24 @@ async def _process_single_item(
         ) from err
 
     # Step 3: Voyage Embedding (embed original content or translated content)
+    voyage_started = time.perf_counter()
     try:
         # Embed translated content if present, else original
         embed_text = sarvam_result.translated_content or item.content
         embedding: list[float] = embeddings_model.embed_query(embed_text)
+        ai_observability.record_provider_call(
+            "voyage",
+            (time.perf_counter() - voyage_started) * 1000.0,
+            success=True,
+        )
     except Exception as err:
+        ai_observability.record_provider_call(
+            "voyage",
+            (time.perf_counter() - voyage_started) * 1000.0,
+            success=False,
+            is_rate_limit=is_rate_limit_error(err),
+            error=str(err),
+        )
         logger.error("Voyage embedding failed for item %s: %s", item.id, err)
         raise AIServiceException(f"Voyage embedding failed: {str(err)}", status_code=502) from err
 
@@ -165,6 +183,7 @@ async def process_feedback(payload: ProcessFeedbackRequest) -> ProcessFeedbackRe
     if not settings.VOYAGE_API_KEY:
         raise AIServiceException("VOYAGE_API_KEY must be configured", status_code=503)
 
+    batch_started = time.perf_counter()
     try:
         llm_chain = _build_groq_analysis_chain()
         embeddings_model = VoyageAIEmbeddings(
@@ -183,8 +202,18 @@ async def process_feedback(payload: ProcessFeedbackRequest) -> ProcessFeedbackRe
         results = await asyncio.gather(*tasks)
 
     except AIServiceException:
+        ai_observability.record_endpoint_call(
+            "/api/v1/feedback/process",
+            (time.perf_counter() - batch_started) * 1000.0,
+            success=False,
+        )
         raise
     except Exception as error:
+        ai_observability.record_endpoint_call(
+            "/api/v1/feedback/process",
+            (time.perf_counter() - batch_started) * 1000.0,
+            success=False,
+        )
         raise AIServiceException(f"Feedback processing pipeline failed: {str(error)}", status_code=502) from error
 
     processed_items: list[ProcessedFeedback] = []
@@ -206,6 +235,20 @@ async def process_feedback(payload: ProcessFeedbackRequest) -> ProcessFeedbackRe
         documents=documents,
         embeddings=embeddings,
         metadatas=metadatas,
+    )
+
+    batch_latency_ms = (time.perf_counter() - batch_started) * 1000.0
+    translated_count = sum(1 for item in processed_items if item.translated_content)
+    ai_observability.record_endpoint_call(
+        "/api/v1/feedback/process",
+        batch_latency_ms,
+        success=True,
+    )
+    logger.info(
+        "[AI][feedback/process] items=%d translated=%d latency_ms=%.1f",
+        len(processed_items),
+        translated_count,
+        batch_latency_ms,
     )
 
     return ProcessFeedbackResponse(items=processed_items)
